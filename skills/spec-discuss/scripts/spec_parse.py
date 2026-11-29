@@ -36,8 +36,8 @@ def read(ref, at=None, cwd=None):
     else:
         try:
             text = Path(cwd or ".", ref).read_text(encoding="utf-8")
-        except OSError as e:
-            raise SpecError([f"line 0: cannot read {ref}: {e.strerror}"])
+        except (OSError, UnicodeDecodeError) as e:
+            raise SpecError([f"line 0: cannot read {ref}: {getattr(e, 'strerror', None) or 'not UTF-8'}"])
         return text
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
     if out.returncode:
@@ -65,7 +65,7 @@ def pr_sha256(pr, never_touch):
 
 
 def parse_text(text):
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    lines = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
     errors, prs, behaviors, acs, cited = [], [], {}, {}, set()
     meta = {}  # PR n -> heading line, the field lines seen, AC lines seen (valid or not)
     spec_id, id_seen, never_touch, scope_line, plan_line = None, False, None, None, None
@@ -138,6 +138,12 @@ def parse_text(text):
                     pr["budget_lines"] = int(b[1]) if b[1] else None
                 else:
                     errors.append((i, "Budget must be '<n> lines' or 'none'"))
+        bullet = section == "pr plan" and not line.startswith("AC-") and re.search(r"AC-(\d+) \((B-\d+)\)", line)
+        if bullet:
+            errors.append((i, f"AC-{bullet[1]} must start its line, with no bullet or indent"))
+            if pr:
+                meta[pr["n"]]["acs"] += 1
+                cited.add(bullet[2])
         if re.match(r"AC-\d+\b", line):
             n = re.match(r"AC-(\d+)", line)[1]
             m = AC_LINE.fullmatch(line)
