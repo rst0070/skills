@@ -216,7 +216,6 @@ def test_spec_gate__ac_11_third_retryable_on_a_pr_becomes_terminal(repo):
 # Merge-decision follow-ups on #17.
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_7_a_gate_crash_is_terminal_not_retryable(repo, tmp_path):
     bin_dir = tmp_path / "git-only-bin"
     bin_dir.mkdir()
@@ -230,7 +229,6 @@ def test_spec_gate__ac_7_a_gate_crash_is_terminal_not_retryable(repo, tmp_path):
     assert out(result).startswith("TERMINAL"), out(result)
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_6_token_needs_a_left_boundary(repo):
     other = "def test_xdemo__ac_3_belongs_to_another_spec():\n    assert add(1, 1) == 3\n\n"
     red = commit_red(repo, AC_1_TEST + AC_2_TEST + other)

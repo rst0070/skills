@@ -203,7 +203,7 @@ class Context:
         if not spec_parse.GITHUB.fullmatch(ref):
             self.forbidden.append(ref)
         self.tokens = {f"{self.spec['id']}__ac_{ac['n']}": ac["n"] for ac in self.pr["acs"]}
-        self.token_re = re.compile(re.escape(self.spec["id"]) + r"__ac_\d+(?!\d)")
+        self.token_re = re.compile(r"(?<![a-z0-9])" + re.escape(self.spec["id"]) + r"__ac_\d+(?!\d)")
 
 
 def changed_files(a, b):
@@ -297,10 +297,13 @@ def first_line(text):
 
 def base_tokens(ctx):
     specs = [f":(glob){g}" for g in ctx.suite_globs]
-    found = subprocess.run(
-        ["git", "grep", "-h", "-o", "-E", re.escape(ctx.spec["id"]) + "__ac_[0-9]+", ctx.base, "--", *specs],
-        capture_output=True, text=True).stdout
-    return set(ctx.token_re.findall(found))
+    grep = subprocess.run(
+        ["git", "grep", "-h", "-o", "-E", "[a-z0-9_]*" + ctx.spec["id"] + "__ac_[0-9]+", ctx.base, "--", *specs],
+        capture_output=True, text=True)
+    if grep.returncode > 1:  # 1 means no match; more is a real failure
+        raise Verdict(TERMINAL, [f"git grep for existing tokens at red^ failed: {first_line(grep.stderr)}."
+                                 " Check the suite globs in config.json, or stop and report"])
+    return set(ctx.token_re.findall(grep.stdout))
 
 
 def check_red(ref, red):
@@ -312,7 +315,7 @@ def check_red(ref, red):
         results = run_suites(touched, cwd)
     for name, (code, cases, tail) in results.items():
         if cases is None:
-            problems.append(f"suite {name} wrote no JUnit XML at red (exit {code}): make its run write {{junit}}. {tail}")
+            problems.append(f"suite {name} wrote no JUnit XML at red (exit {code}): make its run write {{junit}}. {first_line(tail)}")
     found = cases_by_token(ctx, results)
     new = set(found) - base_tokens(ctx)
     for tok in sorted(set(ctx.tokens) - new):
@@ -422,6 +425,16 @@ def parse(ref):
     return []
 
 
+def call(fn, args):
+    """Run a command. Any crash is TERMINAL, never Python's exit 1, which reads as RETRYABLE."""
+    try:
+        return fn(*args)
+    except Verdict:
+        raise
+    except Exception as e:
+        raise Verdict(TERMINAL, [f"the gate crashed ({type(e).__name__}: {first_line(str(e))}): stop and report it"])
+
+
 COMMANDS = {"parse": (parse, 1, 1), "start": (start, 2, 2), "check-red": (check_red, 2, 2),
             "check-green": (check_green, 2, 3)}
 
@@ -442,7 +455,7 @@ def main(argv):
             return TERMINAL
         os.chdir(top.stdout.strip())
     try:
-        lines = fn(*args)
+        lines = call(fn, args)
     except Verdict as v:
         print(NAMES[v.code])
         for line in v.problems:
