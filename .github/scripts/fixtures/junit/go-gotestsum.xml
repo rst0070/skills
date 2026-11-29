@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HAND-WRITTEN in gotestsum junit shape from a real `go test -v` run (Go 1.24.5): see README.md.
+     Test_sg__ac_7_after_panic is missing on purpose: the nil panic in ac_6 aborted the package. -->
+<testsuites tests="3" failures="2" errors="0" time="0.500000">
+	<testsuite tests="3" failures="2" time="0.500000" name="example.com/calc" timestamp="2026-11-29T15:00:00Z">
+		<properties>
+			<property name="go.version" value="go1.24.5 darwin/arm64"></property>
+		</properties>
+		<testcase classname="example.com/calc" name="Test_sg__ac_1_assertion_fails" time="0.000000">
+			<failure message="Failed" type="">=== RUN   Test_sg__ac_1_assertion_fails&#xA;    calc_test.go:7: Add(2, 3) = 0, want 5&#xA;--- FAIL: Test_sg__ac_1_assertion_fails (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/calc" name="Test_sg__ac_3_skipped" time="0.000000">
+			<skipped message="=== RUN   Test_sg__ac_3_skipped&#xA;    calc_test.go:12: not yet&#xA;--- SKIP: Test_sg__ac_3_skipped (0.00s)&#xA;"></skipped>
+		</testcase>
+		<testcase classname="example.com/calc" name="Test_sg__ac_6_nil_panic" time="0.000000">
+			<failure message="Failed" type="">=== RUN   Test_sg__ac_6_nil_panic&#xA;--- FAIL: Test_sg__ac_6_nil_panic (0.00s)&#xA;panic: runtime error: invalid memory address or nil pointer dereference [recovered]&#xA;&#x9;panic: runtime error: invalid memory address or nil pointer dereference&#xA;[signal SIGSEGV: segmentation violation code=0x2 addr=0x0 pc=0x10301427c]&#xA;&#xA;goroutine 20 [running]:&#xA;example.com/calc.Test_sg__ac_6_nil_panic(0x140001248c0?)&#xA;&#x9;/work/calc_test.go:16 +0x1c&#xA;</failure>
+		</testcase>
+	</testsuite>
+</testsuites>

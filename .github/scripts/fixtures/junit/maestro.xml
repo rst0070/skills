@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 17 Pro - iOS 26.0 - SIMULATOR-UDID" tests="2" failures="2" time="20.049" timestamp="2026-11-29T23:31:56">
+    <testcase id="sg__ac_1 assertion fails" name="sg__ac_1 assertion fails" classname="sg__ac_1 assertion fails" file="ac1.yaml" time="19.273" timestamp="2026-11-29T23:31:56" status="ERROR">
+      <failure>Assertion is false: "No Such Setting Row" is visible</failure>
+    </testcase>
+    <testcase id="sg__ac_2 missing app" name="sg__ac_2 missing app" classname="sg__ac_2 missing app" file="ac2.yaml" time="0.765" timestamp="2026-11-29T23:32:15" status="ERROR">
+      <failure>Unknown error</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="calc" time="0.001340" disabled="0" errors="0" tests="4" failures="3" skipped="2" hostname="host">
+		<testcase name="sg__ac_1 assertion fails" time="0.000710" classname="test" failure="Expected values to be strictly equal:undefined !== 5">
+			<failure type="testCodeFailure" message="Expected values to be strictly equal:undefined !== 5">
+Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
+
+undefined !== 5
+
+    at new Promise (&lt;anonymous>)
+    at Array.map (&lt;anonymous>) {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== 5
+  
+      at TestContext.&lt;anonymous> (/work/test/calc.test.js:6:51)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Test.start (node:internal/test_runner/test:944:17)
+      at node:internal/test_runner/test:1440:71
+      at node:internal/per_context/primordials:483:82
+      at new Promise (&lt;anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:451:29)
+      at node:internal/per_context/primordials:483:9
+      at Array.map (&lt;anonymous>) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 5,
+    operator: 'strictEqual'
+  }
+}
+			</failure>
+		</testcase>
+		<testcase name="sg__ac_2 crash in body" time="0.000068" classname="test" failure="Cannot read properties of undefined (reading 'nope')">
+			<failure type="testCodeFailure" message="Cannot read properties of undefined (reading 'nope')">
+Error [ERR_TEST_FAILURE]: Cannot read properties of undefined (reading 'nope')
+    at async Promise.all (index 0) {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: TypeError [Error]: Cannot read properties of undefined (reading 'nope')
+      at TestContext.&lt;anonymous> (/work/test/calc.test.js:7:70)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:744:18)
+      at Test.postRun (node:internal/test_runner/test:1173:19)
+      at Test.run (node:internal/test_runner/test:1101:12)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1442:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+}
+			</failure>
+		</testcase>
+		<testcase name="sg__ac_3 skipped" time="0.000080" classname="test">
+			<skipped type="skipped" message="not yet"/>
+		</testcase>
+		<testcase name="sg__ac_4 expected fail" time="0.000099" classname="test" failure="Expected values to be strictly equal:undefined !== 5">
+			<skipped type="todo" message="known"/>
+			<failure type="testCodeFailure" message="Expected values to be strictly equal:undefined !== 5">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
+
+undefined !== 5
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== 5
+  
+      at TestContext.&lt;anonymous> (/work/test/calc.test.js:9:68)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:744:18)
+      at Test.postRun (node:internal/test_runner/test:1173:19)
+      at Test.run (node:internal/test_runner/test:1101:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 5,
+    operator: 'strictEqual'
+  }
+}
+			</failure>
+		</testcase>
+	</testsuite>
+	<testsuite name="with failing hook" time="0.000060" disabled="0" errors="0" tests="1" failures="1" skipped="0" hostname="host">
+		<testcase name="sg__ac_5 setup fails" time="0.000000" classname="test" failure="test did not finish before its parent and was cancelled">
+			<failure type="cancelledByParent" message="test did not finish before its parent and was cancelled">
+[Error [ERR_TEST_FAILURE]: test did not finish before its parent and was cancelled] { code: 'ERR_TEST_FAILURE', failureType: 'cancelledByParent', cause: 'test did not finish before its parent and was cancelled' }
+			</failure>
+		</testcase>
+	</testsuite>
+	<!-- tests 5 -->
+	<!-- suites 2 -->
+	<!-- pass 0 -->
+	<!-- fail 2 -->
+	<!-- cancelled 1 -->
+	<!-- skipped 1 -->
+	<!-- todo 1 -->
+	<!-- duration_ms 51.189042 -->
+</testsuites>
