@@ -238,7 +238,6 @@ def hooks_path(repo):
     return result.returncode, result.stdout
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_12_pre_push_refuses_a_failing_run_branch_only(repo, tmp_path):
     add_remote(repo, tmp_path)
     commit_red(repo, AC_1_TEST + AC_2_TEST)
@@ -256,7 +255,6 @@ def test_spec_gate__ac_12_pre_push_refuses_a_failing_run_branch_only(repo, tmp_p
     assert remote_has(repo, "other")
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("before", [None, "custom-hooks"], ids=["unset", "set"])
 def test_spec_gate__ac_13_finish_restores_hooks_path(repo, before):
     if before:
@@ -298,7 +296,6 @@ def gh_calls(log):
     return [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_14_open_pr_refuses_on_failure_and_writes_evidence(repo, tmp_path):
     add_remote(repo, tmp_path)
     env, log = recording_gh(tmp_path)

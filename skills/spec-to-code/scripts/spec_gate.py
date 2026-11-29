@@ -7,6 +7,8 @@ Usage: python3 spec_gate.py <command> [args]
   start       <spec_ref> <k>                   lint, check config, print the four red trailers
   check-red   <spec_ref> <red_sha>             verdict for the [red] commit
   check-green <spec_ref> <red_sha> [<head>]    verdict at head (default HEAD)
+  open-pr     <spec_ref> <red_sha> --body <f>  check-green, push, open a draft PR with Evidence
+  finish      [<spec_id>]                      end the run (all runs if no id), restore core.hooksPath
 
 Exit codes: 0 PASS, 1 RETRYABLE, 2 TERMINAL, 3 ALREADY_SATISFIED. A non-zero
 result prints one line per problem: what broke and what to do next.
@@ -14,6 +16,9 @@ result prints one line per problem: what broke and what to do next.
 <spec_ref> is a path from the repo root, or github:<owner>/<repo>#<n>. The
 gate config lives at $(git rev-parse --git-common-dir)/spec-gate/<spec_id>/
 config.json and is never committed. Standard library only: python3, git, gh.
+start installs a temporary pre-push hook (core.hooksPath in .git/config), and
+the run's end restores the original value: finish, a TERMINAL or
+ALREADY_SATISFIED result, the last open-pr, or a push that carries no run ref.
 """
 
 import contextlib
@@ -35,6 +40,8 @@ PASS, RETRYABLE, TERMINAL, ALREADY_SATISFIED = 0, 1, 2, 3
 NAMES = {PASS: "PASS", RETRYABLE: "RETRYABLE", TERMINAL: "TERMINAL", ALREADY_SATISFIED: "ALREADY_SATISFIED"}
 TRAILERS = ("Spec", "Spec-PR", "Spec-SHA256", "Spec-Config-SHA256")
 MAX_RETRYABLE = 3
+ZERO = "0" * 40
+RUN = {}  # the spec id of the command in flight, so a TERMINAL result can restore
 
 
 class Verdict(Exception):
@@ -183,6 +190,7 @@ class Context:
             raise Verdict(TERMINAL, problems)
         self.base = git("rev-parse", f"{self.red}^")
         self.spec = load_spec(ref, at=self.base)
+        RUN["id"] = self.spec["id"]
         write_cache(self.spec)
         self.k = int(t["Spec-PR"])
         self.pr = pr_block(self.spec, self.k)
@@ -218,6 +226,7 @@ def clean_env():
     env = dict(os.environ)
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"):
         env.pop(key, None)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"  # leave no __pycache__ behind in the user's tree
     return env
 
 
@@ -332,7 +341,10 @@ def attempts_file(ctx):
 
 
 def check_green(ref, red, head="HEAD"):
-    ctx = Context(ref, red)
+    return green(Context(ref, red), head)
+
+
+def green(ctx, head):
     head = git("rev-parse", "--verify", f"{head}^{{commit}}")
     terminal = []
     is_ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", ctx.red, head]).returncode == 0
@@ -365,7 +377,7 @@ def check_green(ref, red, head="HEAD"):
         if cases is None:
             retry.append(f"suite {name} wrote no JUnit XML (exit {code}): {tail}")
         elif code:
-            retry.append(f"suite {name} exited {code}: make the whole suite pass. {first_line(tail)}")
+            retry.append(f"suite {name} exited {code}: make the whole suite pass. {(tail.splitlines() or [''])[-1][:160]}")
     seen = by_token(ctx, results)
     for tok, n in sorted(ctx.tokens.items()):
         if tok not in seen:
@@ -390,10 +402,188 @@ def check_green(ref, red, head="HEAD"):
 
 def start(ref, k):
     spec = load_spec(ref, at=None if spec_parse.GITHUB.fullmatch(ref) else "HEAD")
+    RUN["id"] = spec["id"]
     write_cache(spec)
     pr = pr_block(spec, int(k))
     _, cfg_sha = load_config(spec["id"])
-    return [f"Spec: {ref}", f"Spec-PR: {pr['n']}", f"Spec-SHA256: {pr['sha256']}", f"Spec-Config-SHA256: {cfg_sha}"]
+    notes = install_hook(spec["id"], ref)
+    return [f"Spec: {ref}", f"Spec-PR: {pr['n']}", f"Spec-SHA256: {pr['sha256']}",
+            f"Spec-Config-SHA256: {cfg_sha}"] + notes
+
+
+def hooks_path():
+    result = subprocess.run(["git", "config", "--local", "--get", "core.hooksPath"], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def saved_path():
+    return common_dir() / "spec-gate" / "saved.json"
+
+
+def read_saved():
+    try:
+        return json.loads(saved_path().read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def install_hook(spec_id, ref):
+    """On a run's first call: save core.hooksPath, copy the hook, point core.hooksPath at it."""
+    hooks = common_dir() / "spec-gate" / "hooks"
+    saved, current = read_saved(), hooks_path()
+    if not saved or current != saved.get("ours"):
+        saved = {"hooksPath": current, "ours": str(hooks), "runs": {}}
+    saved["runs"][spec_id] = ref
+    hooks.mkdir(parents=True, exist_ok=True)
+    here = Path(__file__).resolve()
+    text = (here.parent / "pre-push").read_text()
+    text = text.replace("@PYTHON@", shlex.quote(sys.executable)).replace("@GATE@", shlex.quote(str(here)))
+    (hooks / "pre-push").write_text(text)
+    (hooks / "pre-push").chmod(0o755)
+    saved_path().write_text(json.dumps(saved, indent=2))
+    if current != str(hooks):
+        git("config", "--local", "core.hooksPath", str(hooks))
+        return [f"note: pre-push hook installed; core.hooksPath was {current or 'unset'} and is restored when the run ends"]
+    return []
+
+
+def restore(spec_id=None):
+    """End one run (or all). When none is left, put core.hooksPath back as it was before start."""
+    saved = read_saved()
+    if not saved:
+        return []
+    if spec_id is None:
+        saved["runs"] = {}
+    else:
+        saved["runs"].pop(spec_id, None)
+    if saved["runs"]:
+        saved_path().write_text(json.dumps(saved, indent=2))
+        return [f"note: runs still active ({', '.join(saved['runs'])}), so core.hooksPath stays on the gate hook"]
+    current, notes = hooks_path(), []
+    if current != saved["ours"]:
+        notes.append(f"note: core.hooksPath is {current or 'unset'}, not the gate hook: someone changed it"
+                     " during the run, so it is left as is")
+    elif saved["hooksPath"] is None:
+        git("config", "--local", "--unset", "core.hooksPath")
+    else:
+        git("config", "--local", "core.hooksPath", saved["hooksPath"])
+    hook = Path(saved["ours"]) / "pre-push"
+    with contextlib.suppress(OSError):
+        hook.unlink()
+        hook.parent.rmdir()
+    with contextlib.suppress(OSError):
+        saved_path().unlink()
+    if current == saved["ours"]:
+        notes.append(f"note: core.hooksPath restored to {saved['hooksPath'] or 'unset'}")
+    return notes
+
+
+def finish(spec_id=None):
+    return restore(spec_id) or ["note: no active spec-gate run"]
+
+
+def run_red(sha, runs):
+    """(spec_id, spec_ref, red) for the nearest [red] commit of an active run on sha's first-parent line."""
+    log = git("log", "--first-parent", "-n", "500", "--format=%H%x1f%P%x1f%s%x1e", sha)
+    for entry in log.split("\x1e"):
+        fields = entry.strip().split("\x1f")
+        if len(fields) < 3:
+            continue
+        commit, parents, subject = fields
+        if len(parents.split()) > 1:
+            return None
+        if "[red]" in subject:
+            ref = trailers(commit).get("Spec")
+            for spec_id, run_ref in runs.items():
+                if ref == run_ref:
+                    return spec_id, ref, commit
+    return None
+
+
+def original_hook(saved, args, stdin):
+    configured = saved.get("hooksPath") if saved else None
+    folder = Path(configured) if configured else common_dir() / "hooks"
+    hook = folder / "pre-push"
+    if not (hook.is_file() and os.access(hook, os.X_OK)):
+        return 0
+    return subprocess.run([str(hook), *args], input=stdin, text=True).returncode
+
+
+def hook(*args):
+    """The pre-push hook body: original hook first, then check-green on each active run's ref."""
+    stdin = sys.stdin.read()
+    saved = read_saved()
+    code = original_hook(saved, args, stdin)
+    if code:
+        raise Verdict(TERMINAL if code > 3 else code, [f"the original pre-push hook exited {code}: push refused"])
+    if not saved:
+        return ["note: gate hook without saved state: run git config --local --unset core.hooksPath"]
+    checks = []
+    for line in stdin.splitlines():
+        parts = line.split()
+        if len(parts) == 4 and parts[1] != ZERO:
+            found = run_red(parts[1], saved["runs"])
+            if found:
+                checks.append((parts[0], parts[1], *found))
+    if not checks:
+        return restore(None)
+    lines, worst, problems = [], PASS, []
+    for local_ref, sha, spec_id, ref, red in checks:
+        RUN["id"] = spec_id
+        try:
+            lines += check_green(ref, red, sha)
+        except Verdict as v:
+            worst = max(worst, v.code)
+            problems += [f"{local_ref}: {p}" for p in v.problems]
+    if problems:
+        raise Verdict(worst, problems + ["push refused by the spec gate: fix it, then push through open-pr"])
+    return lines
+
+
+def open_pr(ref, red, flag, body_file):
+    if flag != "--body":
+        raise Verdict(TERMINAL, ["usage: open-pr <spec_ref> <red_sha> --body <file>"])
+    body = Path(body_file).read_text().rstrip()
+    ctx = Context(ref, red)
+    head = git("rev-parse", "HEAD")
+    gate_lines = green(ctx, head)
+    branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    if branch == "HEAD":
+        raise Verdict(TERMINAL, ["HEAD is detached: switch to the PR branch before open-pr"])
+    if ctx.pr["base"].startswith("pr:"):
+        j = ctx.pr["base"][3:]
+        recorded = gate_dir(ctx.spec["id"]) / f"pr-{j}.branch"
+        if not recorded.is_file():
+            raise Verdict(TERMINAL, [f"PR {ctx.k} is based on PR {j}, which open-pr has not opened here: open PR {j} first"])
+        base = recorded.read_text().strip()
+    else:
+        base = ctx.pr["base"]
+    remote = git("config", f"branch.{branch}.remote", check=False) or "origin"
+    pushed = subprocess.run(["git", "push", "-u", remote, f"HEAD:refs/heads/{branch}"], capture_output=True, text=True)
+    if pushed.returncode:
+        raise Verdict(RETRYABLE, [f"git push to {remote} failed: {first_line(pushed.stderr)}"] +
+                      [l for l in pushed.stderr.splitlines() if l.startswith("- ")])
+    evidence = "\n".join([
+        "<details><summary>Evidence (written by spec_gate.py, not by the model)</summary>", "",
+        f"- spec: `{ref}`, PR {ctx.k}, Spec-SHA256 `{ctx.pr['sha256']}`",
+        f"- red: `{ctx.red}`",
+        f"- head: `{head}`",
+        f"- gate: `spec_gate.py check-green {ref} {ctx.red[:10]}` at head", "",
+        "```", "PASS", *gate_lines, "```", "</details>"])
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
+        f.write(f"{body}\n\n{evidence}\n")
+    try:
+        created = subprocess.run(["gh", "pr", "create", "--draft", "--base", base, "--head", branch,
+                                  "--title", ctx.pr["title"], "--body-file", f.name], capture_output=True, text=True)
+    finally:
+        os.unlink(f.name)
+    if created.returncode:
+        raise Verdict(RETRYABLE, [f"gh pr create failed: {first_line(created.stderr)}"])
+    (gate_dir(ctx.spec["id"]) / f"pr-{ctx.k}.branch").write_text(branch)
+    lines = [created.stdout.strip(), f"draft PR for PR {ctx.k} opened against {base}"]
+    if ctx.k == max(p["n"] for p in ctx.spec["prs"]):
+        lines += restore(ctx.spec["id"])
+    return lines
 
 
 def parse(ref):
@@ -404,7 +594,8 @@ def parse(ref):
 
 
 COMMANDS = {"parse": (parse, 1, 1), "start": (start, 2, 2), "check-red": (check_red, 2, 2),
-            "check-green": (check_green, 2, 3)}
+            "check-green": (check_green, 2, 3), "open-pr": (open_pr, 4, 4), "finish": (finish, 0, 1),
+            "hook": (hook, 0, 2)}
 
 
 def main(argv):
@@ -425,11 +616,15 @@ def main(argv):
     try:
         lines = fn(*args)
     except Verdict as v:
-        print(NAMES[v.code])
+        if v.code in (TERMINAL, ALREADY_SATISFIED) and RUN.get("id"):
+            with contextlib.suppress(Verdict, OSError):
+                v.notes += restore(RUN["id"])
+        out = sys.stderr if argv[1] == "hook" else sys.stdout
+        print(NAMES[v.code], file=out)
         for line in v.problems:
-            print(f"- {line}")
+            print(f"- {line}", file=out)
         for line in v.notes:
-            print(line)
+            print(line, file=out)
         return v.code
     if argv[1] in ("check-red", "check-green"):
         print("PASS")
