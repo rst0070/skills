@@ -17,12 +17,13 @@ Use whatever vocabulary the code already has for its boundaries and owners. Do n
 
 ## Output
 
-A markdown file. Default location is `docs/specs/<slug>.md` in the current repo; the user can name any other path or say "Notion" (then write the file first and paste it there). Say where you wrote it.
+A markdown file. Default location is `docs/specs/<slug>.md` in the current repo. The user can name any other path, or a GitHub issue (write the file first, then post it as the issue body). Say where you wrote it. `spec-to-code` reads a spec file at the base of each PR, so a spec file is merged to the base branch before PR 1 starts.
 
-The file has this shape. Keep every section; write `None` rather than deleting one.
+The file has this shape. Keep every section; write `None` rather than deleting one. The lines `scripts/spec_parse.py` reads have a strict form: the `id:`, the behavior bullets, the `Never touch:` line, and each `### PR` block with its `Base:`, `Scope:`, `Budget:` and `AC-n` lines. Everything else is free prose.
 
 ````markdown
 ---
+id: <spec_id, [a-z0-9_]+, never derived from the title>
 status: draft | ready
 owner: <person who approves the AC>
 ---
@@ -34,31 +35,45 @@ Three lines at most: who needs this, why now, what changes for them.
 
 ## Shape
 The agreed picture from the align step, pasted as agreed: the flow, the target-shape
-diffs, and the numbered behavior list (B-1, B-2, ...). This is what the user said yes to.
+diffs, and the numbered behavior list, one bullet each: `- **B-1** <behavior>`.
+This is what the user said yes to.
 
 ## Contract
 Typed inputs and outputs, API or model shapes, error vocabulary, and invariants
 ("X is written only by Y", "Z is idempotent"). What the result MEANS, not how it is built.
 
 ## Acceptance criteria
-AC-1 (B-1)  Given <state>, when <action>, then <observable result>.
-AC-2 (B-1)  ...
-One behavior per line. Each AC names the shape behavior it comes from. Each AC becomes one named test.
+They live under each PR in the PR plan. Numbering is unique across the spec.
 
 ## Scope
 In: <modules, endpoints, files allowed to change>
 Out of scope: <explicit non-goals, including tempting adjacent fixes>
-Never touch: <paths an implementer must not edit, e.g. migrations/, auth/, tests of other modules>
-Change budget: <max files / max lines, or "none">
+Never touch: <glob>, <glob>
+Change budget: per PR, below.
+Never touch is one line of globs (e.g. `migrations/**, auth/**`), nothing else on it. Every PR inherits it.
 
 ## Open questions
 - [NEEDS CLARIFICATION] <question>
 (Empty when ready.)
 
 ## PR plan
-PR 1: <vertical slice, which ACs, ≤ ~400 lines>
-PR 2: ...
-Migrations and schema changes get their own PR.
+
+### PR 1: <vertical slice title>
+Base: main
+Scope: <glob>, <glob>
+Budget: <n> lines | none
+AC-1 (B-1) Given <state>, when <action>, then <observable result>.
+AC-2 (B-1) Given ..., when ..., then ...
+
+### PR 2: <title>
+Base: PR 1
+Scope: <glob>
+Budget: none
+AC-3 (B-2) Given ..., when ..., then ...
+
+One AC per line, never wrapped. Each names the shape behavior it comes from and becomes
+one test named `<id>__ac_<n>`. Slices stay ≤ ~400 lines. Migrations and schema
+changes get their own PR. `Base: PR j` points at an earlier PR.
 
 ## Verification plan
 How the implementer proves each AC (test command), and how a QA pass exercises it as a user (environment, steps).
@@ -102,9 +117,12 @@ Derive every section from the agreed shape and write the file with `status: draf
 
 - **Shape** is the agreed picture and behavior list, pasted as agreed.
 - **Contract** is the target-shape diffs made precise: types, error vocabulary, invariants. Nothing in it that was not in the shape or implied by it.
-- **Acceptance criteria**: one or more per behavior, each naming its `B-n`. An AC that no behavior supports does not go in; either a behavior was missing from the shape (go back to step 3) or the AC is below the line.
-- **Scope**: In comes from the files the shape changes. Out of scope and Never touch come from the adjacent things the facts step found and the shape deliberately left alone.
+- **id**: a short slug the user agrees to. It joins every AC to its test, so it never changes once a PR is open.
+- **Acceptance criteria**: one or more per behavior, each naming its `B-n`, written under the `### PR` block that delivers it. An AC that no behavior supports does not go in; either a behavior was missing from the shape (go back to step 3) or the AC is below the line.
+- **Scope**: In comes from the files the shape changes. Out of scope and Never touch come from the adjacent things the facts step found and the shape deliberately left alone. Each PR's `Scope:` and `Budget:` narrow it for that slice.
 - **PR plan**, **Verification plan**, **Decisions**: as before. Every confirmed **Assumed** line becomes a Decision with its "because".
+
+Then lint it: `python3 <this skill's folder>/scripts/spec_parse.py parse <path>`. Each error is one `line <N>: ...` line. Fix them and rerun until it exits 0.
 
 ### 5. Hand off for review
 
@@ -138,12 +156,11 @@ Facts the spec rests on that the facts step could not verify. "None" is a claim;
 
 Flip `status: ready` only when all of these hold. A ✗ keeps the spec in draft and names what is missing.
 
+- `spec_parse.py parse <path>` exits 0. This covers the `id:`, the Never touch line, AC numbering, every AC naming a `B-n`, every `B-n` having an AC, and `Base:` order.
 - Shape section is present and matches what the user agreed to.
-- Every AC is one observable behavior with a Given/When/Then, numbered, and names a `B-n` from the Shape.
-- Every `B-n` in the Shape has at least one AC.
+- Every AC is one observable behavior with a Given/When/Then.
 - Open questions is empty: no `[NEEDS CLARIFICATION]` anywhere in the file.
-- Scope has a non-empty **Never touch** line and an explicit **Out of scope** line.
-- PR plan has at least one slice, and each slice names its ACs.
+- Scope has an explicit **Out of scope** line.
 - Verification plan names a runnable command.
 - Contract contains no implementation steps (no "then call", "loop over", library names unless they are the product).
 

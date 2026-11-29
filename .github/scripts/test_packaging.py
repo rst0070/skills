@@ -25,11 +25,10 @@ SKILLS = {
     "show-me",
     "spec-discuss",
     "spec-to-code",
-    "spec-to-code-light",
     "tdd",
     "two-axis-review",
 }
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 
 
 
@@ -175,3 +174,20 @@ def test_ac_10_readme_notes_copilot_limitation():
     section = install_section()
     assert "Known limitations" in section
     assert "github/copilot-cli#4438" in section
+
+
+MANIFESTS = [".claude-plugin/plugin.json", "plugin.json", "gemini-extension.json"]
+
+
+def test_spec_gate__ac_15_spec_to_code_light_is_gone_and_version_is_0_8_0():
+    found = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
+    assert "spec-to-code-light" not in found
+    assert not (ROOT / "skills" / "spec-to-code-light").exists()
+    rows = [
+        line
+        for line in (ROOT / "README.md").read_text().splitlines()
+        if line.startswith("|") and "spec-to-code-light" in line
+    ]
+    assert rows == []
+    for rel in MANIFESTS:
+        assert read_json(rel)["version"] == "0.8.0", rel

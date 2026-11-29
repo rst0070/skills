@@ -12,7 +12,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
-MANUAL_ONLY = ["grill-me", "pr-comment", "spec-to-code", "spec-to-code-light"]
+MANUAL_ONLY = ["grill-me", "pr-comment", "spec-to-code"]
 EXPLICIT_SENTENCE = "Only when the user explicitly asks."
 REVIEW_STYLE = [
     "skills/two-axis-review/SKILL.md",
@@ -74,14 +74,6 @@ def test_ac_6_manual_only_skill_is_not_implicit(name):
     assert policy.get("allow_implicit_invocation") is False
 
 
-def test_ac_7_spec_to_code_stops_without_sub_agents_before_step_1():
-    text = skill_text("spec-to-code")
-    guard = re.search(r"If you cannot spawn sub-agents, stop[^\n]*spec-to-code-light", text)
-    assert guard, "no stop-and-suggest-spec-to-code-light guard"
-    step_1 = text.index("\n## 1.")
-    assert guard.start() < step_1
-
-
 @pytest.mark.parametrize("rel", REVIEW_STYLE)
 def test_ac_7_review_style_skill_has_sequential_fallback(rel):
     text = (ROOT / rel).read_text()
@@ -92,11 +84,11 @@ def test_ac_7_review_style_skill_has_sequential_fallback(rel):
     ), rel
 
 
-@pytest.mark.parametrize("name", ["spec-to-code", "spec-to-code-light"])
+@pytest.mark.parametrize("name", ["spec-to-code"])
 def test_ac_8_repo_discovery_reads_agents_md_before_claude_md(name):
     assert "(AGENTS.md, CLAUDE.md, CONTRIBUTING" in skill_text(name)
 
 
-def test_every_manifest_is_at_0_7_0():
+def test_every_manifest_is_at_0_8_0():
     for rel in [".claude-plugin/plugin.json", "plugin.json", "gemini-extension.json"]:
-        assert json.loads((ROOT / rel).read_text())["version"] == "0.7.0", rel
+        assert json.loads((ROOT / rel).read_text())["version"] == "0.8.0", rel

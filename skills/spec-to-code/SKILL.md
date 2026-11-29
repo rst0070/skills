@@ -1,139 +1,100 @@
 ---
 name: spec-to-code
-description: Only when the user explicitly asks. Implement a ready task spec end to end and open a draft PR, using separate sub-agents for tests, implementation, review, and refutation so none of them can grade its own work. The user says where the spec is in plain words ("the spec is docs/specs/foo.md", a Notion link, a pasted block). Use when the user says "implement the spec", "spec to code", "build this from the spec", or hands over a spec and asks for a PR.
+description: Only when the user explicitly asks. Implement a ready task spec test-first in one session and open one draft PR per slice of its PR plan. A small gate script judges every red and green step, writes the PR's evidence and opens the PR, so no verdict rests on the model's own report. The user says where the spec is (a repo file or a GitHub issue). Use when the user says "implement the spec", "spec to code", "build this from the spec", or hands over a spec and asks for a PR.
 disable-model-invocation: true
 ---
 
-Orchestrate the spec → PR loop. This skill never writes code itself: it briefs sub-agents, checks their output mechanically, and stops when a check fails. The spec is the only input; if the spec cannot answer a question, the loop stops and hands the question back.
+You produce, the gate judges. You write the gate config, the tests, the code, the commits, and the PR body's Shape and AC map. `scripts/spec_gate.py`, in this skill's folder, decides whether each step passed, writes the Evidence block and opens the PR. Run it as `python3 <this skill's folder>/scripts/spec_gate.py <command>`. It needs only `python3`, `git` and `gh`.
 
-If you cannot spawn sub-agents, stop here, before step 1, and suggest `spec-to-code-light` (in Claude Code: `wonbin:spec-to-code-light`), which runs the same loop in one session.
+No review step. The spec is the only input. If the spec can't answer a question, stop and hand the question back.
 
-## 0. Read the spec and the repo
+**A step passed only when the gate printed PASS for it.** Never report a step as done on your own reading of the output.
 
-**Spec.** Read it from wherever the user pointed (file, URL, pasted text). It must have, in some form: intent, acceptance criteria (numbered AC-n), scope with never-touch paths, a PR plan, and a verification plan. If any is missing, or an open `[NEEDS CLARIFICATION]` remains, stop and list what is missing. Do not guess a spec into readiness.
+## Gate results
 
-**Repo.** Discover from the repo's own files (AGENTS.md, CLAUDE.md, CONTRIBUTING, Makefile, package.json, pyproject, CI config) and state in one message before starting:
+| Exit | Result | What you do |
+|---|---|---|
+| 0 | PASS | continue |
+| 1 | RETRYABLE | from check-green or the hook: fix it in a new commit, tests untouched, then rerun. The gate counts: the 3rd failing check-green on a red commit comes back TERMINAL. From open-pr's push or `gh` step: fix the environment (remote, auth, an existing PR) and rerun open-pr, with no commit |
+| 2 | TERMINAL | stop and write the handoff |
+| 3 | ALREADY_SATISFIED | stop, change no source, report the test that already passes |
 
-- test command and the test directory globs
-- base branch and branch naming
-- commit convention, and the expected-fail marker the test framework uses (`xfail(strict=True)`, `it.fails`, `test.fail()`)
-- lint/format command
-- how CI status is read (`gh pr checks`)
+Every non-zero result prints one line per problem, saying what broke and what to do next. Do what it says. Don't work around it.
 
-Create the feature branch from the base branch. Never work on the base branch.
+## 0. Spec, repo, config
 
-## 1. Per PR-plan slice, run the loop
+**Spec ref.** Either a repo path from the repo root (`docs/specs/x.md`) or `github:<owner>/<repo>#<n>` for an issue. A spec file must already be on the base branch before PR 1's red commit, because the gate reads it at `red^`.
 
-Work one slice of the spec's PR plan at a time. Each slice gets its own PR.
+1. Run `spec_gate.py parse <ref>`. On errors, the spec is not ready. Stop and list them, because `spec-discuss` (in Claude Code: `wonbin:spec-discuss`) fixes specs. Also stop if an open `[NEEDS CLARIFICATION]` remains.
+2. Find these in the repo's own files (AGENTS.md, CLAUDE.md, CONTRIBUTING, Makefile, package.json, pyproject, CI config): test command and test globs, lint command, base branch and branch naming, commit convention.
+3. Write the gate config to `$(git rev-parse --git-common-dir)/spec-gate/<spec_id>/config.json`. Never commit it.
 
-### 1a. Test author (sub-agent, fresh context)
+   ```json
+   { "suites": [ { "name": "unit", "globs": ["tests/**"],
+                   "run": "pytest -q --junitxml={junit}",
+                   "failure_pattern": "AssertionError" } ],
+     "lint": "ruff check .",
+     "protected": ["pyproject.toml", "**/conftest.py"] }
+   ```
 
-Brief: the spec's ACs for this slice, the test command, the test directory, the repo's test conventions. Task: one test per AC, named after the AC, asserting the observable behavior through the public interface; expected values from the spec, never recomputed the way the code would. Mark each test with the expected-fail marker. Run the tests and paste the failure output. Commit `test(<scope>): <behavior> [red]`.
+   - One suite per test runner. `run` must write JUnit XML to `{junit}`: pytest `--junitxml={junit}`, vitest `--reporter=junit --outputFile={junit}`, jest with `jest-junit`.
+   - `globs` are where that runner's tests live. Everything under them is frozen after red.
+   - `failure_pattern` (optional) is a regex that an expected test's failure text must match at red, usually the assertion error's name.
+   - `lint` is a command or `null`. `protected` lists runner config files a PR must not edit. List every file that can change how tests run (`conftest.py`, runner configs, setup files), because one inside Scope but outside the suite globs could otherwise change after red.
+4. Show the user the facts and the config in one message, then continue. After a red commit carries the config's hash, the config can't change for that PR.
 
-Orchestrator check: run the test command yourself. Every new test must fail, and fail for the behavior's reason (assertion), not import or fixture errors. Record the red commit SHA.
+## 1. Per PR k in the spec's PR plan
 
-### 1b. Developer (sub-agent, fresh context)
+Open the PRs the plan lists, in its order. Never split, merge or reorder them.
 
-Brief: the spec (contract, scope, never-touch), the red tests to make pass, the test command, repo standards. State plainly: "You may not edit, delete, skip, or weaken any test file. You may remove the expected-fail marker only. Tests are the oracle; if a test looks wrong, stop and report it instead of changing it." Task: minimal implementation; remove the markers; commit `<feat|fix>(<scope>): <behavior> [green]`. Report must end with an evidence receipt:
+1. **Branch** from PR k's `Base:`, which is `main` or PR j's branch. Never work on the base branch.
+2. **Start.** Run `spec_gate.py start <ref> <k>`. It prints four trailer lines (`Spec`, `Spec-PR`, `Spec-SHA256`, `Spec-Config-SHA256`). The first call also installs a temporary git pre-push hook.
+3. **Red.** Write one test per AC of PR k, with `<spec_id>__ac_<n>` in its name (`test_refund_once__ac_3_second_refund_is_rejected`). Assert observable behavior through the public interface, and take expected values from the spec. Use no expected-fail markers: the tests really fail. You may add source stubs inside Scope, so a test fails on its assertion and not on an import. Commit in the repo's convention with `[red]` in the subject (default `test(<scope>): <behavior> [red]`), with the four trailer lines exactly as printed as the message's last paragraph.
+4. **check-red.** Run `spec_gate.py check-red <ref> <red_sha>`. It must print PASS. From here on the tests are frozen: if one looks wrong, stop and report it.
+5. **Green.** Write the minimal implementation, inside Scope and Budget. Commit in the repo's convention with `[green]` in the subject (default `<feat|fix>(<scope>): <behavior> [green]`). Never amend, rebase or squash the red commit.
+6. **check-green.** Run `spec_gate.py check-green <ref> <red_sha>`. It must print PASS.
+7. **PR body.** Write Intent, Shape of the change, AC map and Needs a human to a file (format below). Leave out Evidence, because the gate appends it.
+8. **open-pr.** Run `spec_gate.py open-pr <ref> <red_sha> --body <file>`. It reruns check-green, pushes through the hook, and opens the draft PR against PR k's base. Print the URL it prints, then go to the next PR.
 
-```
-command: <exact test command>
-exit:    <code>
-sha:     <commit>
-```
+After the last PR's `open-pr`, or any TERMINAL result, the gate restores `core.hooksPath` itself. If you stop for any other reason, run `spec_gate.py finish <spec_id>`.
 
-Orchestrator checks, in order, each one a stop on failure:
+## PR body
 
-1. `git diff --stat <red-sha>..HEAD -- <test globs>` touches only marker lines. Anything else: revert the test changes, re-run, and if still red, stop and report "developer modified tests".
-2. Diff file list ⊆ spec scope; nothing under never-touch; within change budget.
-3. Run the test command yourself. The receipt's claim is not evidence; your run is.
-4. Run lint/format.
-
-### 1c. Reviewer (sub-agent, fresh context, read-only tools)
-
-Brief: the diff against the base branch, the spec, the repo's standards files. Nothing from the developer's transcript. Task: report only (a) AC that is missing, partial, or implemented wrong, with the AC number; (b) correctness bugs with `path:line`; (c) changes the spec did not ask for. No style notes; no "consider". Under 400 words. A reviewer told to find gaps will find some: tell it that "no findings" is an acceptable answer.
-
-### 1d. Refuter (sub-agent, fresh context)
-
-Brief: the diff, the spec, and the reviewer's findings. Task: for each finding, try to show it is wrong or already handled, citing `path:line`. Output per finding: `STANDS` or `REFUTED: <reason>`. Only `STANDS` findings continue.
-
-### 1e. One fix cycle
-
-Send `STANDS` findings to a fresh developer sub-agent with the same rules as 1b. Repeat checks 1–4. If findings remain after this cycle, stop and hand back: the spec, not the code, is probably what needs to change.
-
-### 1f. Open the draft PR
-
-Push the branch and open a **draft** PR against the base branch.
-
-**Shape of the change.** A reviewer should see what got built before reading any code. Draw it from the actual diff, not from the spec. If the two disagree, the reviewer needs to see that. Pick the one or two views that make the change clear, never all of them:
+**Shape of the change.** A reviewer should see what got built before reading any code. Draw it from the actual diff, not from the spec. If the two disagree, show that. Pick the one or two views that make the change clear:
 
 - a `diff` of pseudocode or a call tree, when behavior changed
 - a `mermaid` flowchart or sequence diagram, when control flow branches or crosses components
 - a `diff` of the file tree, when files were added, moved, or removed
 
-Tag each AC where it lives in the visual (`# AC-1` in a diff, `|"yes, AC-1"|` on a Mermaid edge), so the AC table can point at it. Never paste a raw `git diff`. GitHub's Files tab already shows that, and these blocks show the shape of the code.
-
-Keep Mermaid text plain so it parses, because a broken diagram renders as an error box. Never put `;` in a label or message, since Mermaid reads it as the end of a statement. Wrap any label that contains `( ) [ ] { } < > # :` in double quotes: `A["save(doc)"]`. Don't name a node `end`.
-
-Body:
+Tag each AC where it lives in the visual (`# AC-1` in a diff, `|"yes, AC-1"|` on a Mermaid edge). Never paste a raw `git diff`. Keep Mermaid plain so it parses: no `;` in a label, wrap any label containing `( ) [ ] { } < > # :` in double quotes, never name a node `end`.
 
 ````markdown
 ## Intent
 <spec intent, one or two sentences>
 
 ## Shape of the change
-
-```diff
- on(save)
--  write content
-+  if hash(content) == cache.hash        # AC-1
-+    return cache.result
-+  write new content
-+  cache.set(hash, result)               # AC-2
-```
-
-```mermaid
-flowchart LR
-    A["save(doc)"] --> B{"hash matches cache?"}
-    B -->|"yes, AC-1"| C[return cached result]
-    B -->|"no"| D[write content]
-    D --> E["update cache, AC-2"]
-```
+<one or two diff or mermaid blocks, each AC tagged>
 
 ## AC map
 | AC | Where in the shape | Test | Status |
 |----|--------------------|------|--------|
-| AC-1 | cache-hit branch | tests/.../test_x.py::test_ac_1 | pass |
+| AC-1 | cache-hit branch | tests/test_x.py::test_refund_once__ac_1_... | pass |
 
 ## Needs a human
 - **Not verified:** <what no test or run covered; "None" is a claim, blank is not allowed>
 - **Decided without the author:** <judgement calls where the spec was silent; "None" if none>
-
-<details><summary>Evidence</summary>
-
-- tests: `<command>` exit 0 at <sha>, CI: <check name>
-- lint: `<command>` exit 0 at <sha>
-- out-of-scope changes: <files touched outside spec scope; should be "None">
-- review: <findings that STOOD and how each was fixed: "fixed in <sha>" / "kept because <reason>">
-</details>
+- **Stubs in red:** <source files the red commit touched, which check-red listed as notes; "None" if none>
 ````
 
-The visuals above are an example of the format. Replace them with the shape of this PR.
+## Stop and hand off
 
-Print the PR URL. Then continue with the next slice, branching from this slice's branch if the plan says the slices stack, otherwise from the base branch.
-
-## Stop conditions
-
-Stop and report rather than improvise when:
-
-- the spec is not ready (section 0)
-- a test fails for the wrong reason, or a test never went red
-- the developer touched tests, scope, or never-touch paths
-- the same finding survives two fix attempts
-- any command the receipt claims passed fails when you run it
+Stop when the spec doesn't parse, any gate command returns TERMINAL or ALREADY_SATISFIED, a test looks wrong after red, or the spec can't answer a question. The handoff names the PR and step, pastes the gate's lines verbatim, says what you tried, and says what needs a human.
 
 ## Never
 
-- edit a test after the red commit, in any sub-agent or yourself
+- edit a test after red, or amend, rebase or squash the red commit
+- edit `config.json` after red
+- say a step passed without the gate's PASS
+- run `git push`, `gh pr create` or `--no-verify` yourself, or change `core.hooksPath`
 - merge, approve, or push to the base branch
-- treat a sub-agent's "tests pass" as evidence; run the command
+- change the spec's PR plan

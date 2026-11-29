@@ -28,8 +28,8 @@ Installed skills are namespaced by the plugin in Claude Code: `wonbin:tdd`, `/wo
 
 - Copilot CLI ignores `disable-model-invocation: true`
   ([github/copilot-cli#4438](https://github.com/github/copilot-cli/issues/4438)), so it
-  may run the manual-only skills (`grill-me`, `pr-comment`, `spec-to-code`,
-  `spec-to-code-light`) without being asked. The flag is kept because the other
+  may run the manual-only skills (`grill-me`, `pr-comment`, `spec-to-code`)
+  without being asked. The flag is kept because the other
   harnesses honour it.
 
 ## Layout
@@ -60,8 +60,7 @@ if the three versions differ.
 | `show-me`         | Explain the current topic with diagrams and small HTML views    | [humanlayer/skills](https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md)     |
 | `pr-comment`      | Post a two-axis review as inline PR comments (`/wonbin:pr-comment`) | Local                                                                                                           |
 | `spec-discuss`    | Draft the business-logic shape visually, align, then expand it into a task spec | Local                                                                                                           |
-| `spec-to-code`    | Implement a ready spec with test-author / developer / reviewer / refuter sub-agents and open a draft PR (`/wonbin:spec-to-code`) | Local |
-| `spec-to-code-light` | Implement a ready spec test-first in one session, no sub-agents or review; git checks keep the tests frozen after red (`/wonbin:spec-to-code-light`) | Local |
+| `spec-to-code`    | Implement a ready spec test-first in one session, one draft PR per slice; a gate script (`scripts/spec_gate.py`) judges each red and green step and writes the PR's evidence (`/wonbin:spec-to-code`) | Local |
 | `good-code`       | Reference on what good code is, architecturally: dependency direction, seams, contracts, vocabulary, failure, ownership, enforcement. Information only | Local |
 | `merge-decision`  | Spec-first brief for a reviewer who will not read the diff: spec vs code as a diagram and table, a MERGE/HOLD suggestion with evidence-tied confidence, at most three calls for the human | Local |
 
@@ -75,8 +74,11 @@ All vendored skills are MIT licensed; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_N
 - `pr-comment` runs `two-axis-review` for the findings and uses `show-me` formats in
   each comment body.
 
-- `spec-discuss`, `spec-to-code`, `spec-to-code-light`, `merge-decision` and `good-code` are self-contained: they load no
-  other skill, so each can be copied to another plugin on its own.
+- `spec-discuss`, `spec-to-code`, `merge-decision` and `good-code` are self-contained: they load no
+  other skill, so each can be copied to another plugin on its own. `spec-discuss` and
+  `spec-to-code` each ship the same `scripts/spec_parse.py`, and a test keeps the copies identical.
+- `spec-to-code` commits really failing `[red]` tests, which land on `main` under merge
+  commits. Bisect with `git bisect start --first-parent` (git 2.29+) to skip them.
 
 All of these ship in the same plugin, so they cannot be installed apart.
 
