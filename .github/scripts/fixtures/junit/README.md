@@ -19,9 +19,9 @@ JUnit report for the same small project, with tests named `sg__ac_<n>`:
 | `node-test.xml` | node:test, Node 22.16.0 | captured |
 | `nextest.xml` | cargo-nextest 0.9.152, with the tool-config recipe from SKILL.md | captured |
 | `maestro.xml` | Maestro 2.10.0, iOS 26 simulator, Settings app | captured |
-| `vitest.xml` | vitest 5 | **hand-written** in the reporter's shape, from the runner table in issue #20 |
-| `jest.xml` | jest 30 + jest-junit | **hand-written**, same source. No hook case: its shape was not recorded |
-| `go-gotestsum.xml` | Go 1.24.5 + gotestsum | **hand-written** in gotestsum's shape around real `go test -v` output |
+| `vitest.xml` | vitest 5.1.2, Node 22.16.0 | captured |
+| `jest.xml` | jest 30.5.2 + jest-junit 17.0.0 | captured |
+| `go-gotestsum.xml` | Go 1.24.5 + gotestsum v1.13.0 | captured |
 
-Captured files were changed only to drop local paths (now `/work`), the host name and the
-simulator id. Replace a hand-written file with a real capture when one is available.
+Captured files were changed only to drop local paths (now `/work`), the host name, the
+simulator id, and the gotestsum time zone.

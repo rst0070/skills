@@ -429,7 +429,8 @@ RUNNERS = {
                {1: "red", 2: "not for the asserted reason", 3: "was not run", 4: "passes at red",
                 5: "was not run"}),
     "jest": ("jest.xml", r"expect\(received\)",
-             {1: "red", 2: "not for the asserted reason", 3: "was not run", 4: "passes at red"}),
+             {1: "red", 2: "not for the asserted reason", 3: "was not run", 4: "passes at red",
+              5: "not for the asserted reason"}),
     "go": ("go-gotestsum.xml", ", want ",
            {1: "red", 3: "was not run", 6: "not for the asserted reason", 7: "missing"}),
 }

@@ -1,22 +1,71 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- HAND-WRITTEN in jest-junit default shape, not captured: see README.md -->
-<testsuites name="jest tests" tests="4" failures="2" errors="0" time="0.412">
-  <testsuite name="calc" errors="0" failures="2" skipped="1" timestamp="2026-11-29T15:00:00" time="0.301" tests="4">
+<testsuites name="jest tests" tests="5" failures="3" errors="0" time="0.208">
+  <testsuite name="calc" errors="0" failures="3" skipped="1" timestamp="2026-11-29T15:45:47" time="0.124" tests="5">
     <testcase classname="calc sg__ac_1 assertion fails" name="calc sg__ac_1 assertion fails" time="0.002">
       <failure>Error: expect(received).toBe(expected) // Object.is equality
 
 Expected: 5
 Received: undefined
-    at Object.toBe (/work/calc.test.js:5:52)</failure>
+    at Object.toBe (/work/calc.test.js:3:62)
+    at Promise.finally.completed (/work/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)
+    at new Promise (&lt;anonymous&gt;)
+    at callAsyncCircusFn (/work/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)
+    at _callCircusTest (/work/node_modules/jest-circus/build/jestAdapterInit.js:1167:40)
+    at processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at _runTestInContext (/work/node_modules/jest-circus/build/jestAdapterInit.js:1103:3)
+    at runTestWithContext (/work/node_modules/jest-circus/build/jestAdapterInit.js:996:5)
+    at _runTestsForDescribeBlockOnce (/work/node_modules/jest-circus/build/jestAdapterInit.js:1008:11)
+    at _runTestsForDescribeBlock (/work/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at _runTestsForDescribeBlockOnce (/work/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)
+    at _runTestsForDescribeBlock (/work/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at run (/work/node_modules/jest-circus/build/jestAdapterInit.js:789:3)
+    at runAndTransformResultsToJestFormat (/work/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)
+    at jestAdapter (/work/node_modules/jest-circus/build/runner.js:111:19)
+    at runTestInternal (/work/node_modules/jest-runner/build/index.js:247:16)
+    at runTest (/work/node_modules/jest-runner/build/index.js:315:7)</failure>
     </testcase>
-    <testcase classname="calc sg__ac_2 crash in body" name="calc sg__ac_2 crash in body" time="0.001">
+    <testcase classname="calc sg__ac_2 crash in body" name="calc sg__ac_2 crash in body" time="0">
       <failure>TypeError: Cannot read properties of undefined (reading &apos;nope&apos;)
-    at Object.nope (/work/calc.test.js:6:51)</failure>
+    at Object.&lt;anonymous&gt; (/work/calc.test.js:4:58)
+    at Promise.finally.completed (/work/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)
+    at new Promise (&lt;anonymous&gt;)
+    at callAsyncCircusFn (/work/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)
+    at _callCircusTest (/work/node_modules/jest-circus/build/jestAdapterInit.js:1167:40)
+    at processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at _runTestInContext (/work/node_modules/jest-circus/build/jestAdapterInit.js:1103:3)
+    at runTestWithContext (/work/node_modules/jest-circus/build/jestAdapterInit.js:996:5)
+    at _runTestsForDescribeBlockOnce (/work/node_modules/jest-circus/build/jestAdapterInit.js:1008:11)
+    at _runTestsForDescribeBlock (/work/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at _runTestsForDescribeBlockOnce (/work/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)
+    at _runTestsForDescribeBlock (/work/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at run (/work/node_modules/jest-circus/build/jestAdapterInit.js:789:3)
+    at runAndTransformResultsToJestFormat (/work/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)
+    at jestAdapter (/work/node_modules/jest-circus/build/runner.js:111:19)
+    at runTestInternal (/work/node_modules/jest-runner/build/index.js:247:16)
+    at runTest (/work/node_modules/jest-runner/build/index.js:315:7)</failure>
     </testcase>
     <testcase classname="calc sg__ac_3 skipped" name="calc sg__ac_3 skipped" time="0">
       <skipped/>
     </testcase>
-    <testcase classname="calc sg__ac_4 expected fail" name="calc sg__ac_4 expected fail" time="0.001">
+    <testcase classname="calc sg__ac_4 expected fail" name="calc sg__ac_4 expected fail" time="0">
+    </testcase>
+    <testcase classname="with failing hook sg__ac_5 setup fails" name="with failing hook sg__ac_5 setup fails" time="0">
+      <failure>Error: setup boom
+    at Object.&lt;anonymous&gt; (/work/calc.test.js:9:27)
+    at Promise.finally.completed (/work/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)
+    at new Promise (&lt;anonymous&gt;)
+    at callAsyncCircusFn (/work/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)
+    at _callCircusHook (/work/node_modules/jest-circus/build/jestAdapterInit.js:1136:40)
+    at processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at _runTestsForDescribeBlockOnce (/work/node_modules/jest-circus/build/jestAdapterInit.js:941:7)
+    at _runTestsForDescribeBlock (/work/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at _runTestsForDescribeBlockOnce (/work/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)
+    at _runTestsForDescribeBlock (/work/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at run (/work/node_modules/jest-circus/build/jestAdapterInit.js:789:3)
+    at runAndTransformResultsToJestFormat (/work/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)
+    at jestAdapter (/work/node_modules/jest-circus/build/runner.js:111:19)
+    at runTestInternal (/work/node_modules/jest-runner/build/index.js:247:16)
+    at runTest (/work/node_modules/jest-runner/build/index.js:315:7)</failure>
     </testcase>
   </testsuite>
 </testsuites>
