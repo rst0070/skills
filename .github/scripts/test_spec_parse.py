@@ -80,7 +80,6 @@ def fake_gh(tmp_path, body_bytes):
     return env
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_1_parse_prints_the_json_form():
     result = parse(FIXTURE)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -113,7 +112,6 @@ PARSE_ERRORS = [
 ]
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("problem,mutate,line,words", PARSE_ERRORS, ids=[p[0] for p in PARSE_ERRORS])
 def test_spec_gate__ac_2_parse_error_names_line_and_problem(tmp_path, problem, mutate, line, words):
     result = parse_text(tmp_path, mutate(VALID))
@@ -129,7 +127,6 @@ def shas(result):
     return [pr["sha256"] for pr in json.loads(result.stdout)["prs"]]
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_3_sha_survives_crlf_prose_and_base_but_not_ac_words(tmp_path):
     from_file = shas(parse(FIXTURE))
 
@@ -147,7 +144,6 @@ def test_spec_gate__ac_3_sha_survives_crlf_prose_and_base_but_not_ac_words(tmp_p
     assert from_reword[0] != from_file[0]
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_4_both_parser_copies_are_byte_identical():
     assert DISCUSS_PARSER.is_file(), DISCUSS_PARSER
     assert CODE_PARSER.is_file(), CODE_PARSER
