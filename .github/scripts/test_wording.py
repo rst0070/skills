@@ -89,6 +89,6 @@ def test_ac_8_repo_discovery_reads_agents_md_before_claude_md(name):
     assert "(AGENTS.md, CLAUDE.md, CONTRIBUTING" in skill_text(name)
 
 
-def test_every_manifest_is_at_0_8_0():
+def test_every_manifest_is_at_0_8_1():
     for rel in [".claude-plugin/plugin.json", "plugin.json", "gemini-extension.json"]:
-        assert json.loads((ROOT / rel).read_text())["version"] == "0.8.0", rel
+        assert json.loads((ROOT / rel).read_text())["version"] == "0.8.1", rel
