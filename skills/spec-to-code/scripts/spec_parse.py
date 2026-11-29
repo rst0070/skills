@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Parse a spec into the JSON form that spec_gate.py and spec-discuss read.
+"""Usage: python3 spec_parse.py parse <spec_ref>   (a file path, or github:<owner>/<repo>#<n>)
 
-Usage: python3 spec_parse.py parse <spec_ref>
-
-<spec_ref> is a file path or github:<owner>/<repo>#<n> (fetched with gh).
-Exit 0 prints the JSON. Exit 1 prints one `line <N>: <message>` per error.
-Standard library only. This file ships byte-identical in skills/spec-discuss
-and skills/spec-to-code, and a repo test keeps the copies in sync.
+Exit 0 prints the spec's JSON form; exit 1 prints one `line <N>: <message>` per error
+(`line 0:` when the ref can't be read). Standard library only. Ships byte-identical
+in skills/spec-discuss and skills/spec-to-code; a repo test keeps the copies in sync.
 """
 
 import hashlib
@@ -20,6 +17,7 @@ GITHUB = re.compile(r"github:([\w.-]+/[\w.-]+)#(\d+)")
 PR_HEAD = re.compile(r"### PR (\d+): (\S.*)")
 AC_LINE = re.compile(r"AC-(\d+) \(B-(\d+)\) (\S.*)")
 BEHAVIOR = re.compile(r"\s*[-*]\s+\**(B-\d+)\b")
+AC_FORM = "'AC-{n} (B-<m>) Given ..., when ..., then ...'"
 
 
 class SpecError(Exception):
@@ -40,28 +38,36 @@ def read(ref, at=None, cwd=None):
             text = Path(cwd or ".", ref).read_text(encoding="utf-8")
         except OSError as e:
             raise SpecError([f"line 0: cannot read {ref}: {e.strerror}"])
-        return text.replace("\r\n", "\n").replace("\r", "\n")
+        return text
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
     if out.returncode:
-        raise SpecError([f"line 0: cannot read {ref}{' at ' + at if at else ''}: {out.stderr.strip()}"])
-    return out.stdout.replace("\r\n", "\n").replace("\r", "\n")
+        where = f" at {at}" if at else ""
+        raise SpecError([f"line 0: cannot read {ref}{where}: {out.stderr.strip()}"])
+    return out.stdout
 
 
 def globs(line):
     value = line.split(":", 1)[1]
-    return [g.strip().strip("`").strip() for g in value.split(",") if g.strip().strip("`").strip()]
+    return [g for g in (p.strip().strip("`").strip() for p in value.split(",")) if g]
+
+
+def contract_block(pr, never_touch):
+    """What Spec-SHA256 pins for one PR: the block without base, plus Never touch."""
+    block = {k: v for k, v in pr.items() if k not in ("base", "sha256")}
+    block["never_touch"] = never_touch
+    return block
 
 
 def pr_sha256(pr, never_touch):
-    block = {k: v for k, v in pr.items() if k not in ("base", "sha256")}
-    block["never_touch"] = never_touch
+    block = contract_block(pr, never_touch)
     canonical = json.dumps(block, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def parse_text(text):
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    errors, prs, behaviors, acs = [], [], {}, {}
+    errors, prs, behaviors, acs, cited = [], [], {}, {}, set()
+    meta = {}  # PR n -> heading line, the field lines seen, AC lines seen (valid or not)
     spec_id, id_seen, never_touch, scope_line, plan_line = None, False, None, None, None
     start = 0
     if lines and lines[0].strip() == "---":
@@ -100,41 +106,53 @@ def parse_text(text):
             if m:
                 k = int(m[1])
                 if k != len(prs) + 1:
-                    errors.append((i, f"PR {k} should be PR {len(prs) + 1}: number PRs 1, 2, ... in order"))
+                    errors.append((i, f"PR {k} should be PR {len(prs) + 1}: "
+                                      "number PRs 1, 2, ... in order"))
                 pr = {"n": k, "title": m[2].strip(), "base": None, "scope": None,
-                      "budget_lines": None, "acs": [], "_line": i, "_budget": False}
+                      "budget_lines": None, "acs": []}
+                meta[k] = {"line": i, "fields": set(), "acs": 0}
                 prs.append(pr)
                 continue
             if line.startswith("### "):
                 pr = None
-            elif pr and line.startswith("Base:"):
+            elif pr and line.split(":")[0] in ("Base", "Scope", "Budget"):
+                meta[pr["n"]]["fields"].add(line.split(":")[0])
+            if pr and line.startswith("Base:"):
                 value = line[5:].strip()
                 j = re.fullmatch(r"PR (\d+)", value)
-                if j and int(j[1]) >= pr["n"]:
+                if j and not 1 <= int(j[1]) < pr["n"]:
                     errors.append((i, f"Base: PR {j[1]} must point at a PR before PR {pr['n']}"))
                 elif j:
                     pr["base"] = f"pr:{j[1]}"
-                elif re.fullmatch(r"[\w./-]+", value):
-                    pr["base"] = value
+                elif value == "main":
+                    pr["base"] = "main"
                 else:
                     errors.append((i, f"Base must be main or PR <j>, got {value!r}"))
             elif pr and line.startswith("Scope:"):
                 pr["scope"] = globs(line)
+                if not pr["scope"]:
+                    errors.append((i, "Scope: lists no globs: write 'Scope: <glob>, <glob>'"))
             elif pr and line.startswith("Budget:"):
                 b = re.fullmatch(r"Budget:\s*(?:(\d+) lines?|(none))", line)
                 if b:
-                    pr["budget_lines"], pr["_budget"] = (int(b[1]) if b[1] else None), True
+                    pr["budget_lines"] = int(b[1]) if b[1] else None
                 else:
                     errors.append((i, "Budget must be '<n> lines' or 'none'"))
         if re.match(r"AC-\d+\b", line):
             n = re.match(r"AC-(\d+)", line)[1]
             m = AC_LINE.fullmatch(line)
+            if pr is not None:
+                meta[pr["n"]]["acs"] += 1
+                cited.update(re.findall(r"AC-\d+ \((B-\d+)\)", line))
             if pr is None:
                 errors.append((i, f"AC-{n} sits outside a ### PR block under ## PR plan"))
+            elif not m and not re.match(r"AC-\d+ \(B-\d+\)", line):
+                errors.append((i, f"AC-{n} has no (B-n): write {AC_FORM.format(n=n)}"))
             elif not m:
-                errors.append((i, f"AC-{n} has no (B-n): write 'AC-{n} (B-<m>) Given ..., when ..., then ...'"))
+                errors.append((i, f"AC-{n} has no text: write {AC_FORM.format(n=n)}"))
             elif int(n) in acs:
-                errors.append((i, f"AC-{n} repeats (first at line {acs[int(n)][0]}): AC numbers are unique across the spec"))
+                errors.append((i, f"AC-{n} repeats (first at line {acs[int(n)][0]}): "
+                                  "AC numbers are unique across the spec"))
             else:
                 acs[int(n)] = (i, f"B-{m[2]}")
                 pr["acs"].append({"n": int(n), "b": f"B-{m[2]}", "text": m[3].strip()})
@@ -145,19 +163,18 @@ def parse_text(text):
     if not prs:
         errors.append((plan_line or 1, "## PR plan has no ### PR <k>: <title> block"))
     for pr in prs:
-        for field, key in (("Base", "base"), ("Scope", "scope"), ("Budget", "_budget")):
-            if not pr[key]:
-                errors.append((pr["_line"], f"PR {pr['n']} has no {field}: line"))
-        if not pr["acs"]:
-            errors.append((pr["_line"], f"PR {pr['n']} has no AC lines"))
-    covered = {b for _, b in acs.values()}
+        info = meta[pr["n"]]
+        for field in ("Base", "Scope", "Budget"):
+            if field not in info["fields"]:
+                errors.append((info["line"], f"PR {pr['n']} has no {field}: line"))
+        if not info["acs"]:
+            errors.append((info["line"], f"PR {pr['n']} has no AC lines"))
     for b, i in behaviors.items():
-        if b not in covered:
+        if b not in cited:
             errors.append((i, f"{b} has no AC: add an AC-<n> ({b}) line to a PR"))
     if errors:
         raise SpecError([f"line {n}: {msg}" for n, msg in sorted(errors)])
     for pr in prs:
-        del pr["_line"], pr["_budget"]
         pr["sha256"] = pr_sha256(pr, never_touch)
     return {"id": spec_id, "never_touch": never_touch, "behaviors": list(behaviors), "prs": prs}
 
