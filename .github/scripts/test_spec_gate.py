@@ -13,7 +13,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 import pytest
 
 from test_spec_parse import EXPECTED_PRS, contract_sha256
@@ -357,6 +356,11 @@ def test_spec_gate__ac_6_token_needs_a_left_boundary(repo):
 # Issue #20: red verdicts across test runners.
 
 AC_2_CRASH = "def test_demo__ac_2_minus_one_and_one():\n    assert add(-1, 1).nope == 0\n\n"
+AC_2_TEARDOWN = (
+    "import pytest\n\n"
+    "@pytest.fixture\ndef leaky():\n    yield\n    raise RuntimeError('teardown is broken')\n\n"
+    "def test_demo__ac_2_minus_one_and_one(leaky):\n    assert add(-1, 1) == 0\n\n"
+)
 AC_2_SKIPPED = (
     "import pytest\n\n"
     "@pytest.mark.skip(reason='later')\n"
@@ -385,8 +389,9 @@ def test_spec_gate__load_config_rejects_a_bad_failure_pattern(repo, pattern, sai
 @pytest.mark.parametrize("test_text, said", [
     (AC_2_CRASH, "not for the asserted reason"),
     (AC_2_SKIPPED, "was not run"),
-    (AC_2_ERROR, "errors before asserting"),
-], ids=["crash", "skip", "fixture error"])
+    (AC_2_ERROR, "errors outside the test body"),
+    (AC_2_TEARDOWN, "errors outside the test body"),
+], ids=["crash", "skip", "fixture error", "teardown error"])
 def test_spec_gate__check_red_needs_an_assertion_failure(repo, test_text, said):
     red = commit_red(repo, AC_1_TEST + test_text)
     result = gate(repo, "check-red", SPEC_REF, red)
@@ -417,7 +422,7 @@ def test_spec_gate__a_test_missing_from_the_report_names_the_causes(repo):
 RUNNERS = {
     "pytest": ("pytest.xml", "AssertionError",
                {1: "red", 2: "not for the asserted reason", 3: "was not run", 4: "was not run",
-                5: "errors before asserting"}),
+                5: "errors outside the test body"}),
     "node:test": ("node-test.xml", "AssertionError|ERR_ASSERTION",
                   {1: "red", 2: "not for the asserted reason", 3: "was not run", 4: "was not run",
                    5: "not for the asserted reason"}),
@@ -431,7 +436,7 @@ RUNNERS = {
     "jest": ("jest.xml", r"expect\(received\)",
              {1: "red", 2: "not for the asserted reason", 3: "was not run", 4: "passes at red",
               5: "not for the asserted reason"}),
-    "go": ("go-gotestsum.xml", ", want ",
+    "go": ("go-gotestsum.xml", r"\bwant\b",
            {1: "red", 3: "was not run", 6: "not for the asserted reason", 7: "missing"}),
 }
 SG_TOKEN = re.compile(r"(?<![a-z0-9])sg__ac_(\d+)(?!\d)")
@@ -467,3 +472,10 @@ def test_spec_gate__assert_as_a_pattern_accepts_a_pytest_crash():
     """Why the pattern must not be a word from test code: pytest's failure text quotes the source."""
     assert red_verdicts("pytest.xml", "assert")[2] == "red"
     assert red_verdicts("pytest.xml", "AssertionError")[2] != "red"
+
+
+@pytest.mark.parametrize("message", ["Add(2, 3) = 0, want 5", "got 0 want 5"])
+def test_spec_gate__go_pattern_accepts_a_want_message_with_or_without_a_comma(message):
+    case = spec_gate.Case("go", "pkg::Test_sg__ac_1_x", "Test_sg__ac_1_x", "failed",
+                          f"Failed\n=== RUN   Test_sg__ac_1_x\n    x_test.go:7: {message}\n--- FAIL: Test_sg__ac_1_x\n")
+    assert spec_gate.red_problem(case, r"\bwant\b", 1) is None

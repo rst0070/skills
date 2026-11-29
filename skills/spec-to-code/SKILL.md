@@ -48,7 +48,7 @@ Every non-zero result prints one line per problem, saying what broke and what to
    | vitest | `vitest run --reporter=junit --outputFile={junit}` | `AssertionError` | test title | `name` is `describe > title`. A failing `beforeAll` shows as skipped |
    | jest | `JEST_JUNIT_OUTPUT_FILE={junit} jest --ci --reporters=jest-junit` | `expect\(received\)` | test title | `jest-junit` must already be on the base branch, or stop here. A file that fails to load is left out of the report |
    | node:test | `node --test --test-reporter=junit --test-reporter-destination={junit}` | `AssertionError\|ERR_ASSERTION` | test name | the `describe` name is in no field. Checked on Node 22.16 only |
-   | Go | `go run gotest.tools/gotestsum@<v> --junitfile {junit} ./...` | `, want ` (by the convention below) | `Test_<id>__ac_1` or `t.Run("<id>__ac_1", …)` | a stub must make the package compile, or only a synthetic `TestMain` is reported |
+   | Go | `go run gotest.tools/gotestsum@<v> --junitfile {junit} ./...` | `\bwant\b` (by the convention below) | `Test_<id>__ac_1` or `t.Run("<id>__ac_1", …)` | a stub must make the package compile, or only a synthetic `TestMain` is reported |
    | Rust | the nextest recipe below | `assertion .*failed\|assertion failed` | test fn name, in `tests/` | `#[ignore]` is left out of the report. Inline `mod tests` can't be frozen. If the repo has `.config/nextest.toml`, list it as protected |
    | Maestro | `maestro test --format junit --output {junit} <flows>` | `Assertion is false` | the flow's `name:` | one AC per flow. A missing app is `<failure>Unknown error`, which the pattern rejects. No device gives no report at all |
 
@@ -70,7 +70,7 @@ Open the PRs the plan lists, in its order. Never split, merge or reorder them.
 3. **Red.** Write one test per AC of PR k, with `<spec_id>__ac_<n>` in its name (`test_refund_once__ac_3_second_refund_is_rejected`). Assert observable behavior through the public interface, and take expected values from the spec. Put the token in the test's own name or title, not in a `describe`, class or file name. The tests really fail:
    - No expected-fail or skip markers: `pytest.mark.xfail`, `pytest.mark.skip`, vitest `test.fails`, jest `test.failing`, node:test `todo`, Rust `#[should_panic]` and `#[ignore]`. They report passed or skipped, or leave the test out, never a real red.
    - You may add source stubs inside Scope, so a test fails on its assertion and not on an import or a crash. Go stubs return zero values, not `nil`: a nil panic aborts the package and hides the ACs after it.
-   - Go: every AC failure message has the form `got %v, want %v`, so `, want ` matches it. (The failure text also holds the `=== RUN` line with the test name, which is why the pattern is not bare `want`.)
+   - Go: every AC failure message says `want`, like `t.Errorf("Add(2, 3) = %v, want %v", got, 5)`, so `\bwant\b` matches it. gotestsum puts the test's whole output in the failure text, `=== RUN` line included, so no test or subtest name contains `want`, and AC tests have no `t.Log` or `t.Logf`.
    - Rust: no custom message in AC asserts. `assert!(c, "msg")` prints only `msg`, which hides the runner's own text from the pattern.
 
    Commit in the repo's convention with `[red]` in the subject (default `test(<scope>): <behavior> [red]`), with the four trailer lines exactly as printed as the message's last paragraph.

@@ -363,7 +363,8 @@ def red_problem(case, pattern, n):
         return TERMINAL, (f"{case.label} was not run at red (a skip or todo marker, or a hook failed): {why}."
                           " Remove the marker or fix the hook")
     if case.status == "errored":
-        return TERMINAL, f"{case.label} errors before asserting: {why}. Make it fail on an assertion"
+        return TERMINAL, (f"{case.label} errors outside the test body (setup, fixture or teardown): {why}."
+                          " Make it fail on an assertion, and nothing else")
     if not re.search(pattern, case.text):
         return TERMINAL, (f"{case.label} fails, but not for the asserted reason (no match for failure_pattern"
                           f" {pattern!r}): {why}. Make it fail on the asserted behavior")
