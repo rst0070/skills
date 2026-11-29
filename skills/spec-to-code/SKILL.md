@@ -37,10 +37,28 @@ Every non-zero result prints one line per problem, saying what broke and what to
      "protected": ["pyproject.toml", "**/conftest.py"] }
    ```
 
-   - One suite per test runner. `run` must write JUnit XML to `{junit}`: pytest `--junitxml={junit}`, vitest `--reporter=junit --outputFile={junit}`, jest with `jest-junit`.
+   - One suite per test runner. `run` must write JUnit XML to `{junit}`. Take `run` and `failure_pattern` from the runner table below.
    - `globs` are where that runner's tests live. Everything under them is frozen after red.
-   - `failure_pattern` (optional) is a regex that an expected test's failure text must match at red, usually the assertion error's name.
+   - `failure_pattern` (required) is a regex that an AC test's failure text must match at red. Match text the runner prints for a failed assertion (its error type or assertion message), never a word that appears in test code: pytest and others quote the test's source in the failure text, so `assert` also matches a crash. A crash in the test body is a JUnit `<failure>` in every runner, so the pattern is what tells it apart.
    - `lint` is a command or `null`. `protected` lists runner config files a PR must not edit. List every file that can change how tests run (`conftest.py`, runner configs, setup files), because one inside Scope but outside the suite globs could otherwise change after red.
+
+   | Runner | `run` | `failure_pattern` | Where the token goes | Note |
+   |---|---|---|---|---|
+   | pytest | `pytest -q --junitxml={junit}` | `AssertionError` | function name | a CamelCase class name never matches the token |
+   | vitest | `vitest run --reporter=junit --outputFile={junit}` | `AssertionError` | test title | `name` is `describe > title`. A failing `beforeAll` shows as skipped |
+   | jest | `JEST_JUNIT_OUTPUT_FILE={junit} jest --ci --reporters=jest-junit` | `expect\(received\)` | test title | `jest-junit` must already be on the base branch, or stop here. A file that fails to load is left out of the report |
+   | node:test | `node --test --test-reporter=junit --test-reporter-destination={junit}` | `AssertionError\|ERR_ASSERTION` | test name | the `describe` name is in no field. Checked on Node 22.16 only |
+   | Go | `go run gotest.tools/gotestsum@<v> --junitfile {junit} ./...` | `, want ` (by the convention below) | `Test_<id>__ac_1` or `t.Run("<id>__ac_1", …)` | a stub must make the package compile, or only a synthetic `TestMain` is reported |
+   | Rust | the nextest recipe below | `assertion .*failed\|assertion failed` | test fn name, in `tests/` | `#[ignore]` is left out of the report. Inline `mod tests` can't be frozen. If the repo has `.config/nextest.toml`, list it as protected |
+   | Maestro | `maestro test --format junit --output {junit} <flows>` | `Assertion is false` | the flow's `name:` | one AC per flow. A missing app is `<failure>Unknown error`, which the pattern rejects. No device gives no report at all |
+
+   Rust `run`, which writes the report straight to `{junit}` so a build failure leaves no report instead of the previous run's (`--no-fail-fast` keeps the first failure from hiding the other ACs):
+
+   ```sh
+   printf '[profile.sg.junit]\npath = "%s"\n' {junit} > {junit}.toml && cargo nextest run --no-fail-fast --profile sg --tool-config-file spec-gate:{junit}.toml
+   ```
+
+   The example config above is pytest. For another runner, change `run`, `failure_pattern`, `globs`, `lint` and `protected` together.
 4. Show the user the facts and the config in one message, then continue. After a red commit carries the config's hash, the config can't change for that PR.
 
 ## 1. Per PR k in the spec's PR plan
@@ -49,7 +67,13 @@ Open the PRs the plan lists, in its order. Never split, merge or reorder them.
 
 1. **Branch** from PR k's `Base:`, which is `main` or PR j's branch. Never work on the base branch.
 2. **Start.** Run `spec_gate.py start <ref> <k>`. It prints four trailer lines (`Spec`, `Spec-PR`, `Spec-SHA256`, `Spec-Config-SHA256`). The first call also installs a temporary git pre-push hook.
-3. **Red.** Write one test per AC of PR k, with `<spec_id>__ac_<n>` in its name (`test_refund_once__ac_3_second_refund_is_rejected`). Assert observable behavior through the public interface, and take expected values from the spec. Use no expected-fail markers: the tests really fail. You may add source stubs inside Scope, so a test fails on its assertion and not on an import. Commit in the repo's convention with `[red]` in the subject (default `test(<scope>): <behavior> [red]`), with the four trailer lines exactly as printed as the message's last paragraph.
+3. **Red.** Write one test per AC of PR k, with `<spec_id>__ac_<n>` in its name (`test_refund_once__ac_3_second_refund_is_rejected`). Assert observable behavior through the public interface, and take expected values from the spec. Put the token in the test's own name or title, not in a `describe`, class or file name. The tests really fail:
+   - No expected-fail or skip markers: `pytest.mark.xfail`, `pytest.mark.skip`, vitest `test.fails`, jest `test.failing`, node:test `todo`, Rust `#[should_panic]` and `#[ignore]`. They report passed or skipped, or leave the test out, never a real red.
+   - You may add source stubs inside Scope, so a test fails on its assertion and not on an import or a crash. Go stubs return zero values, not `nil`: a nil panic aborts the package and hides the ACs after it.
+   - Go: every AC failure message has the form `got %v, want %v`, so `, want ` matches it. (The failure text also holds the `=== RUN` line with the test name, which is why the pattern is not bare `want`.)
+   - Rust: no custom message in AC asserts. `assert!(c, "msg")` prints only `msg`, which hides the runner's own text from the pattern.
+
+   Commit in the repo's convention with `[red]` in the subject (default `test(<scope>): <behavior> [red]`), with the four trailer lines exactly as printed as the message's last paragraph.
 4. **check-red.** Run `spec_gate.py check-red <ref> <red_sha>`. It must print PASS. From here on the tests are frozen: if one looks wrong, stop and report it.
 5. **Green.** Write the minimal implementation, inside Scope and Budget. Commit in the repo's convention with `[green]` in the subject (default `<feat|fix>(<scope>): <behavior> [green]`). Never amend, rebase or squash the red commit.
 6. **check-green.** Run `spec_gate.py check-green <ref> <red_sha>`. It must print PASS.
