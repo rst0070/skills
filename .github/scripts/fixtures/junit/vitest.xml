@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="6" failures="3" errors="0" time="0.003823166">
+    <testsuite name="test/calc.test.mjs" timestamp="2026-11-29T15:45:46.667Z" hostname="host" tests="6" failures="3" errors="0" skipped="2" time="0.003823166">
+        <testcase classname="test/calc.test.mjs" name="calc &gt; sg__ac_1 assertion fails" time="0.002237">
+            <failure message="expected undefined to be 5 // Object.is equality" type="AssertionError">
+AssertionError: expected undefined to be 5 // Object.is equality
+
+- Expected:
+5
+
++ Received:
+undefined
+
+ ❯ test/calc.test.mjs:4:62
+            </failure>
+        </testcase>
+        <testcase classname="test/calc.test.mjs" name="calc &gt; sg__ac_2 crash in body" time="0.000345208">
+            <failure message="Cannot read properties of undefined (reading &apos;nope&apos;)" type="TypeError">
+TypeError: Cannot read properties of undefined (reading &apos;nope&apos;)
+ ❯ test/calc.test.mjs:5:58
+            </failure>
+        </testcase>
+        <testcase classname="test/calc.test.mjs" name="calc &gt; sg__ac_3 skipped" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="test/calc.test.mjs" name="calc &gt; sg__ac_4 expected fail" time="0.0003085">
+        </testcase>
+        <testcase classname="test/calc.test.mjs" name="with failing hook &gt; sg__ac_5 setup fails" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="test/calc.test.mjs" name="with failing hook" time="0.000339292">
+            <failure message="setup boom" type="Error">
+Error: setup boom
+ ❯ test/calc.test.mjs:10:27
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

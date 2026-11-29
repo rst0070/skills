@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="3" failures="2" errors="0" time="0.282759">
+	<testsuite tests="3" failures="2" skipped="1" time="0.283000" name="example.com/calc" timestamp="2026-11-29T23:45:57Z">
+		<properties>
+			<property name="go.version" value="go1.24.5 darwin/arm64"></property>
+		</properties>
+		<testcase classname="example.com/calc" name="Test_sg__ac_1_assertion_fails" time="0.000000">
+			<failure message="Failed" type="">=== RUN   Test_sg__ac_1_assertion_fails&#xA;    calc_test.go:7: Add(2, 3) = 0, want 5&#xA;--- FAIL: Test_sg__ac_1_assertion_fails (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/calc" name="Test_sg__ac_6_nil_panic" time="0.000000">
+			<failure message="Failed" type="">=== RUN   Test_sg__ac_6_nil_panic&#xA;--- FAIL: Test_sg__ac_6_nil_panic (0.00s)&#xA;panic: runtime error: invalid memory address or nil pointer dereference [recovered]&#xA;&#x9;panic: runtime error: invalid memory address or nil pointer dereference&#xA;[signal SIGSEGV: segmentation violation code=0x2 addr=0x0 pc=0x1003c827c]&#xA;&#xA;goroutine 23 [running]:&#xA;testing.tRunner.func1.2({0x1004244e0, 0x100529a70})&#xA;&#x9;/usr/local/go/src/testing/testing.go:1734 +0x1ac&#xA;testing.tRunner.func1()&#xA;&#x9;/usr/local/go/src/testing/testing.go:1737 +0x334&#xA;panic({0x1004244e0?, 0x100529a70?})&#xA;&#x9;/usr/local/go/src/runtime/panic.go:792 +0x124&#xA;example.com/calc.Test_sg__ac_6_nil_panic(0x14000083180?)&#xA;&#x9;/work/calc_test.go:14 +0x1c&#xA;testing.tRunner(0x14000083180, 0x10044a4b8)&#xA;&#x9;/usr/local/go/src/testing/testing.go:1792 +0xe4&#xA;created by testing.(*T).Run in goroutine 1&#xA;&#x9;/usr/local/go/src/testing/testing.go:1851 +0x374&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/calc" name="Test_sg__ac_3_skipped" time="0.000000">
+			<skipped message="=== RUN   Test_sg__ac_3_skipped&#xA;    calc_test.go:11: not yet&#xA;--- SKIP: Test_sg__ac_3_skipped (0.00s)&#xA;"></skipped>
+		</testcase>
+	</testsuite>
+</testsuites>

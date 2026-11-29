@@ -43,7 +43,12 @@ TRAILERS = ("Spec", "Spec-PR", "Spec-SHA256", "Spec-Config-SHA256")
 MAX_RETRYABLE = 3
 CURRENT_SPEC_ID = None  # spec id of the command in flight, so a TERMINAL result can end its run
 TRAILER_LINE = re.compile(rf"({'|'.join(map(re.escape, TRAILERS))}): (\S+)")
+# One test result. status is passed, failed, errored or skipped, and only read_junit sets it.
+# failed is the runner saying the test failed, which a crash in the test body is too, so a
+# red also needs text (the failure, error or skip message) to match the suite's failure_pattern.
 Case = collections.namedtuple("Case", "suite label name status text")
+JUNIT_STATUS = {"skipped": "skipped", "error": "errored", "failure": "failed"}  # in precedence order
+MISSING_CAUSES = "it was ignored, didn't build, or the run aborted (a panic stops a Go package)"
 
 
 class Verdict(Exception):
@@ -133,8 +138,7 @@ def load_config(spec_id, want_sha=None):
             problems.append(f"config.json: suite {s['name']} needs a non-empty globs list")
         if not isinstance(s.get("run"), str) or "{junit}" not in s["run"]:
             problems.append(f"config.json: suite {s['name']} run must contain {{junit}}")
-        if not isinstance(s.get("failure_pattern", ""), str):
-            problems.append(f"config.json: suite {s['name']} failure_pattern must be a string")
+        problems += pattern_problems(s["name"], s.get("failure_pattern"))
     if isinstance(cfg, dict) and not (cfg.get("lint") is None or isinstance(cfg.get("lint"), str)):
         problems.append("config.json: lint must be a command or null")
     if isinstance(cfg, dict) and not isinstance(cfg.get("protected", []), list):
@@ -144,6 +148,20 @@ def load_config(spec_id, want_sha=None):
     cfg.setdefault("protected", [])
     cfg.setdefault("lint", None)
     return cfg, sha256(raw)
+
+
+def pattern_problems(suite, pattern):
+    if not isinstance(pattern, str) or not pattern:
+        return [f"config.json: suite {suite} needs failure_pattern: add text the runner prints for a failed"
+                " assertion (its error type or message), never a word from test code"]
+    try:
+        matches_empty = re.search(pattern, "") is not None
+    except re.error as e:
+        return [f"config.json: suite {suite} failure_pattern is not a valid regex: {e}"]
+    if matches_empty:
+        return [f"config.json: suite {suite} failure_pattern {pattern!r} matches anything: make it match"
+                " only the runner's assertion text"]
+    return []
 
 
 def write_cache(spec):
@@ -266,8 +284,13 @@ def checkout(sha):
         git("worktree", "remove", "--force", tmp, check=False)
 
 
-def junit_cases(path, suite):
-    """[Case] from a JUnit XML file, or None if it is missing or unreadable."""
+def read_junit(path, suite):
+    """[Case] from a JUnit XML file, or None if it is missing or unreadable.
+
+    The only function that knows JUnit. A testcase with no <failure>, <error> or <skipped>
+    passed. With more than one (node:test writes <skipped type="todo"> and <failure> for a
+    todo test), skipped wins over errored, and errored over failed. Rerun children such as
+    <flakyFailure> and <rerunFailure> are ignored."""
     try:
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError):
@@ -275,9 +298,10 @@ def junit_cases(path, suite):
     cases = []
     for tc in root.iter("testcase"):
         status, text = "passed", ""
-        for child in tc:
-            if child.tag in ("failure", "error", "skipped"):
-                status, text = child.tag, f"{child.get('message') or ''}\n{child.text or ''}"
+        for tag, normalized in JUNIT_STATUS.items():
+            child = tc.find(tag)
+            if child is not None:
+                status, text = normalized, f"{child.get('message') or ''}\n{child.text or ''}"
                 break
         name = tc.get("name", "")
         label = f"{tc.get('classname')}::{name}" if tc.get("classname") else name
@@ -299,7 +323,7 @@ def run_suites(suites, cwd):
             junit = os.path.join(tmp, f"{i}.xml")
             cmd = suite["run"].replace("{junit}", shlex.quote(junit))
             code, tail = run_shell(cmd, cwd)
-            results[suite["name"]] = (code, junit_cases(junit, suite["name"]), tail)
+            results[suite["name"]] = (code, read_junit(junit, suite["name"]), tail)
     return results
 
 
@@ -328,6 +352,25 @@ def base_tokens(ctx):
     return set(ctx.token_re.findall(grep.stdout))
 
 
+def red_problem(case, pattern, n):
+    """(code, message) for AC-n's test at red, or None when it fails for the asserted reason."""
+    why = first_line(case.text)
+    if case.status == "passed":
+        return ALREADY_SATISFIED, (f"{case.label} passes at red: AC-{n} may already hold, or the test has an"
+                                   " expected-fail marker (test.fails, test.failing, should_panic): remove it."
+                                   " Otherwise change no source; report it")
+    if case.status == "skipped":
+        return TERMINAL, (f"{case.label} was not run at red (a skip or todo marker, or a hook failed): {why}."
+                          " Remove the marker or fix the hook")
+    if case.status == "errored":
+        return TERMINAL, (f"{case.label} errors outside the test body (setup, fixture or teardown): {why}."
+                          " Make it fail on an assertion, and nothing else")
+    if not re.search(pattern, case.text):
+        return TERMINAL, (f"{case.label} fails, but not for the asserted reason (no match for failure_pattern"
+                          f" {pattern!r}): {why}. Make it fail on the asserted behavior")
+    return None
+
+
 def check_red(ref, red):
     ctx = Context(ref, red)
     changed = changed_files(ctx.base, ctx.red)
@@ -341,28 +384,19 @@ def check_red(ref, red):
     found = cases_by_token(ctx, results)
     new = set(found) - base_tokens(ctx)
     for tok in sorted(set(ctx.tokens) - new):
-        problems.append(f"no new test named *{tok}* for AC-{ctx.tokens[tok]}: add one in the red commit")
+        problems.append(f"no new test named *{tok}* in the report for AC-{ctx.tokens[tok]}: add one in the red"
+                        f" commit, or {MISSING_CAUSES}")
     for tok in sorted(new - set(ctx.tokens)):
         problems.append(f"new test token {tok} is not an AC of PR {ctx.k}: remove or rename that test")
-    patterns = {s["name"]: s.get("failure_pattern") for s in ctx.cfg["suites"]}
+    patterns = {s["name"]: s["failure_pattern"] for s in ctx.cfg["suites"]}
     for tok in sorted(set(ctx.tokens) & new):
         for case in found[tok]:
-            why, pattern = first_line(case.text), patterns[case.suite]
-            if case.status == "passed":
-                already.append(f"{case.label} passes at red: AC-{ctx.tokens[tok]} may already hold."
-                               " Change no source; report it")
-            elif case.status != "failure":
-                problems.append(f"{case.label} is <{case.status}> at red, not <failure>: {why}."
-                                " Make it fail on an assertion")
-            elif pattern and not re.search(pattern, case.text):
-                problems.append(f"{case.label} fails, but not matching failure_pattern {pattern!r}: {why}."
-                                " Make it fail on the asserted behavior")
+            verdict = red_problem(case, patterns[case.suite], ctx.tokens[tok])
+            if verdict:
+                (already if verdict[0] == ALREADY_SATISFIED else problems).append(verdict[1])
     for f in changed:
         if not matches(f, ctx.suite_globs):
             notes.append(f"note: red changes source {f} (a stub is allowed, the reviewer will see it)")
-    for name, pattern in patterns.items():
-        if not pattern and any(s["name"] == name for s in touched):
-            notes.append(f"note: suite {name} has no failure_pattern, so any <failure> counts as the right reason")
     if problems:
         raise Verdict(TERMINAL, problems, notes)
     if already:
@@ -421,7 +455,8 @@ def green_verdict(ctx, head, count=True):
     found = cases_by_token(ctx, results)
     for tok, n in sorted(ctx.tokens.items()):
         if tok not in found:
-            retry.append(f"no test named *{tok}* ran at head: AC-{n} is unchecked. Fix the code so the suite collects it")
+            retry.append(f"no test named *{tok}* in the report at head, so AC-{n} is unchecked: {MISSING_CAUSES}."
+                         " Fix the code so the suite runs it")
         for case in found.get(tok, []):
             if case.status != "passed":
                 retry.append(f"{case.label} is {case.status} at head: {first_line(case.text)}."
