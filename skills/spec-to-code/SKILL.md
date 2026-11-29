@@ -40,7 +40,7 @@ Every non-zero result prints one line per problem, saying what broke and what to
    - One suite per test runner. `run` must write JUnit XML to `{junit}`: pytest `--junitxml={junit}`, vitest `--reporter=junit --outputFile={junit}`, jest with `jest-junit`.
    - `globs` are where that runner's tests live. Everything under them is frozen after red.
    - `failure_pattern` (optional) is a regex that an expected test's failure text must match at red, usually the assertion error's name.
-   - `lint` is a command or `null`. `protected` lists runner config files a PR must not edit.
+   - `lint` is a command or `null`. `protected` lists runner config files a PR must not edit. List every file that can change how tests run (`conftest.py`, runner configs, setup files), because one inside Scope but outside the suite globs could otherwise change after red.
 4. Show the user the facts and the config in one message, then continue. After a red commit carries the config's hash, the config can't change for that PR.
 
 ## 1. Per PR k in the spec's PR plan
