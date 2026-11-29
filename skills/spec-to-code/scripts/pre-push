@@ -1,0 +1,8 @@
+#!/bin/sh
+# Temporary pre-push hook from spec-to-code. `spec_gate.py start` installs a copy
+# under $(git rev-parse --git-common-dir)/spec-gate/hooks/ and points
+# core.hooksPath at it. The run's end (finish, a TERMINAL result, the last
+# open-pr) restores the original setting and deletes the copy.
+# It runs the original pre-push hook first, then check-green on every pushed ref
+# whose [red] commit belongs to an active run. Other pushes pass untouched.
+exec @PYTHON@ @GATE@ hook "$@"

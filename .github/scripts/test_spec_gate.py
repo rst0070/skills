@@ -213,6 +213,119 @@ def test_spec_gate__ac_11_third_retryable_on_a_pr_becomes_terminal(repo):
     assert codes == [1, 1, 2]
 
 
+# PR 3: pre-push hook, restore, open-pr
+
+
+def add_remote(repo, tmp_path):
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    git(repo, "remote", "add", "origin", str(remote))
+    return remote
+
+
+def remote_has(repo, branch):
+    return bool(git(repo, "ls-remote", "origin", f"refs/heads/{branch}"))
+
+
+def push(repo, branch):
+    return subprocess.run(["git", "push", "origin", branch], cwd=repo, capture_output=True, text=True)
+
+
+def hooks_path(repo):
+    result = subprocess.run(
+        ["git", "config", "--local", "--get", "core.hooksPath"], cwd=repo, capture_output=True, text=True
+    )
+    return result.returncode, result.stdout
+
+
+def test_spec_gate__ac_12_pre_push_refuses_a_failing_run_branch_only(repo, tmp_path):
+    add_remote(repo, tmp_path)
+    commit_red(repo, AC_1_TEST + AC_2_TEST)
+    write(repo, "src/calc.py", "def add(a, b):\n    return a - b\n")
+    commit(repo, "feat(calc): add two numbers [green]")
+    refused = push(repo, "pr-1")
+    assert refused.returncode != 0, out(refused)
+    assert not remote_has(repo, "pr-1")
+
+    git(repo, "switch", "-q", "-c", "other", "main")
+    write(repo, "notes.txt", "unrelated\n")
+    commit(repo, "docs: unrelated change", "notes.txt")
+    allowed = push(repo, "other")
+    assert allowed.returncode == 0, out(allowed)
+    assert remote_has(repo, "other")
+
+
+@pytest.mark.parametrize("before", [None, "custom-hooks"], ids=["unset", "set"])
+def test_spec_gate__ac_13_finish_restores_hooks_path(repo, before):
+    if before:
+        git(repo, "config", "--local", "core.hooksPath", before)
+    original = hooks_path(repo)
+    start(repo)
+    assert hooks_path(repo) != original, "start did not install the hook"
+    result = gate(repo, "finish", "demo")
+    assert result.returncode == 0, out(result)
+    assert hooks_path(repo) == original
+
+
+def recording_gh(tmp_path):
+    """A `gh` on PATH that records each call (and any --body-file text) and prints a PR URL."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "gh_calls.jsonl"
+    gh = bin_dir / "gh"
+    gh.write_text(
+        f"#!{sys.executable}\n"
+        "import json, sys\n"
+        "args = sys.argv[1:]\n"
+        "body = None\n"
+        "if '--body-file' in args:\n"
+        "    body = open(args[args.index('--body-file') + 1]).read()\n"
+        "elif '--body' in args:\n"
+        "    body = args[args.index('--body') + 1]\n"
+        f"with open({str(log)!r}, 'a') as f:\n"
+        "    f.write(json.dumps({'args': args, 'body': body}) + '\\n')\n"
+        "print('https://github.com/example/demo/pull/1')\n"
+    )
+    gh.chmod(0o755)
+    env = dict(os.environ)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+    return env, log
+
+
+def gh_calls(log):
+    return [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
+
+
+def test_spec_gate__ac_14_open_pr_refuses_on_failure_and_writes_evidence(repo, tmp_path):
+    add_remote(repo, tmp_path)
+    env, log = recording_gh(tmp_path)
+    body = tmp_path / "body.md"
+    body.write_text("## Intent\nAdd two numbers.\n\n## AC map\n| AC | Test |\n")
+    red = commit_red(repo, AC_1_TEST + AC_2_TEST)
+    write(repo, "src/calc.py", "def add(a, b):\n    return a - b\n")
+    commit(repo, "feat(calc): add two numbers [green]")
+
+    refused = gate(repo, "open-pr", SPEC_REF, red, "--body", str(body), env=env)
+    assert refused.returncode != 0, out(refused)
+    assert not remote_has(repo, "pr-1")
+    assert not [c for c in gh_calls(log) if c["args"][:2] == ["pr", "create"]]
+
+    write(repo, "src/calc.py", FIXED)
+    commit(repo, "fix(calc): add, not subtract")
+    head = git(repo, "rev-parse", "HEAD")
+    opened = gate(repo, "open-pr", SPEC_REF, red, "--body", str(body), env=env)
+    assert opened.returncode == 0, out(opened)
+    assert remote_has(repo, "pr-1")
+    creates = [c for c in gh_calls(log) if c["args"][:2] == ["pr", "create"]]
+    assert len(creates) == 1
+    assert "--draft" in creates[0]["args"]
+    text = creates[0]["body"]
+    assert text.startswith(body.read_text().rstrip())
+    evidence = text[len(body.read_text().rstrip()):]
+    assert "Evidence" in evidence
+    assert red in evidence and head in evidence
+    assert "PASS" in evidence
+    assert evidence.rstrip().endswith("</details>")
 # Merge-decision follow-ups on #17.
 
 
