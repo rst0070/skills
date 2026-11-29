@@ -211,3 +211,28 @@ def test_spec_gate__ac_11_third_retryable_on_a_pr_becomes_terminal(repo):
     commit(repo, "feat(calc): add two numbers [green]")
     codes = [gate(repo, "check-green", SPEC_REF, red).returncode for _ in range(3)]
     assert codes == [1, 1, 2]
+
+
+# Merge-decision follow-ups on #17.
+
+
+@pytest.mark.xfail(strict=True)
+def test_spec_gate__ac_7_a_gate_crash_is_terminal_not_retryable(repo, tmp_path):
+    bin_dir = tmp_path / "git-only-bin"
+    bin_dir.mkdir()
+    git_path = subprocess.run(["which", "git"], capture_output=True, text=True).stdout.strip()
+    (bin_dir / "git").symlink_to(git_path)
+    env = dict(os.environ)
+    env["PATH"] = str(bin_dir)  # no gh: fetching a github: spec raises inside the gate
+    result = gate(repo, "start", "github:example/demo#1", "1", env=env)
+    assert result.returncode == 2, out(result)
+    assert "Traceback" not in out(result)
+    assert out(result).startswith("TERMINAL"), out(result)
+
+
+@pytest.mark.xfail(strict=True)
+def test_spec_gate__ac_6_token_needs_a_left_boundary(repo):
+    other = "def test_xdemo__ac_3_belongs_to_another_spec():\n    assert add(1, 1) == 3\n\n"
+    red = commit_red(repo, AC_1_TEST + AC_2_TEST + other)
+    result = gate(repo, "check-red", SPEC_REF, red)
+    assert result.returncode == 0, out(result)
