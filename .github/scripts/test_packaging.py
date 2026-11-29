@@ -179,7 +179,6 @@ def test_ac_10_readme_notes_copilot_limitation():
 MANIFESTS = [".claude-plugin/plugin.json", "plugin.json", "gemini-extension.json"]
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_15_spec_to_code_light_is_gone_and_version_is_0_8_0():
     found = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
     assert "spec-to-code-light" not in found
