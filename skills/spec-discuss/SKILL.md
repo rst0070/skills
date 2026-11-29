@@ -48,8 +48,9 @@ They live under each PR in the PR plan. Numbering is unique across the spec.
 ## Scope
 In: <modules, endpoints, files allowed to change>
 Out of scope: <explicit non-goals, including tempting adjacent fixes>
-Never touch: <glob>, <glob>   (one line, e.g. migrations/**, auth/**; inherited by every PR)
+Never touch: <glob>, <glob>
 Change budget: per PR, below.
+Never touch is one line of globs (e.g. `migrations/**, auth/**`), nothing else on it. Every PR inherits it.
 
 ## Open questions
 - [NEEDS CLARIFICATION] <question>

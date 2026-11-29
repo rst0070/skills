@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You produce, the gate judges. You write the gate config, the tests, the code, the commits, and the PR body's Shape and AC map. `scripts/spec_gate.py`, in this skill's folder, decides whether each step passed, writes the Evidence block and opens the PR. Run it as `python3 <this skill's folder>/scripts/spec_gate.py <command>`. It needs only `python3`, `git` and `gh`.
 
-One session, no sub-agents, no review step. The spec is the only input. If the spec can't answer a question, stop and hand the question back.
+No review step. The spec is the only input. If the spec can't answer a question, stop and hand the question back.
 
 **A step passed only when the gate printed PASS for it.** Never report a step as done on your own reading of the output.
 
@@ -15,7 +15,7 @@ One session, no sub-agents, no review step. The spec is the only input. If the s
 | Exit | Result | What you do |
 |---|---|---|
 | 0 | PASS | continue |
-| 1 | RETRYABLE | fix it in a new commit, tests untouched, then rerun. The gate counts: the 3rd RETRYABLE on a PR comes back TERMINAL |
+| 1 | RETRYABLE | from check-green or the hook: fix it in a new commit, tests untouched, then rerun. The gate counts: the 3rd failing check-green on a red commit comes back TERMINAL. From open-pr's push or `gh` step: fix the environment (remote, auth, an existing PR) and rerun open-pr, with no commit |
 | 2 | TERMINAL | stop and write the handoff |
 | 3 | ALREADY_SATISFIED | stop, change no source, report the test that already passes |
 
@@ -47,11 +47,11 @@ Every non-zero result prints one line per problem, saying what broke and what to
 
 Open the PRs the plan lists, in its order. Never split, merge or reorder them.
 
-1. **Branch** from PR k's `Base:`, which is `main` (or the branch it names) or PR j's branch. Never work on the base branch.
+1. **Branch** from PR k's `Base:`, which is `main` or PR j's branch. Never work on the base branch.
 2. **Start.** Run `spec_gate.py start <ref> <k>`. It prints four trailer lines (`Spec`, `Spec-PR`, `Spec-SHA256`, `Spec-Config-SHA256`). The first call also installs a temporary git pre-push hook.
-3. **Red.** Write one test per AC of PR k, with `<spec_id>__ac_<n>` in its name (`test_refund_once__ac_3_second_refund_is_rejected`). Assert observable behavior through the public interface, and take expected values from the spec. Use no expected-fail markers: the tests really fail. You may add source stubs inside Scope, so a test fails on its assertion and not on an import. Commit `test(<scope>): <behavior> [red]`, with the four trailer lines exactly as printed as the message's last paragraph.
+3. **Red.** Write one test per AC of PR k, with `<spec_id>__ac_<n>` in its name (`test_refund_once__ac_3_second_refund_is_rejected`). Assert observable behavior through the public interface, and take expected values from the spec. Use no expected-fail markers: the tests really fail. You may add source stubs inside Scope, so a test fails on its assertion and not on an import. Commit in the repo's convention with `[red]` in the subject (default `test(<scope>): <behavior> [red]`), with the four trailer lines exactly as printed as the message's last paragraph.
 4. **check-red.** Run `spec_gate.py check-red <ref> <red_sha>`. It must print PASS. From here on the tests are frozen: if one looks wrong, stop and report it.
-5. **Green.** Write the minimal implementation, inside Scope and Budget. Commit `<feat|fix>(<scope>): <behavior> [green]`. Never amend, rebase or squash the red commit.
+5. **Green.** Write the minimal implementation, inside Scope and Budget. Commit in the repo's convention with `[green]` in the subject (default `<feat|fix>(<scope>): <behavior> [green]`). Never amend, rebase or squash the red commit.
 6. **check-green.** Run `spec_gate.py check-green <ref> <red_sha>`. It must print PASS.
 7. **PR body.** Write Intent, Shape of the change, AC map and Needs a human to a file (format below). Leave out Evidence, because the gate appends it.
 8. **open-pr.** Run `spec_gate.py open-pr <ref> <red_sha> --body <file>`. It reruns check-green, pushes through the hook, and opens the draft PR against PR k's base. Print the URL it prints, then go to the next PR.
@@ -92,7 +92,6 @@ Stop when the spec doesn't parse, any gate command returns TERMINAL or ALREADY_S
 
 ## Never
 
-- spawn sub-agents
 - edit a test after red, or amend, rebase or squash the red commit
 - edit `config.json` after red
 - say a step passed without the gate's PASS
