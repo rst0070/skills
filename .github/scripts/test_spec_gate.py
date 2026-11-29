@@ -122,7 +122,6 @@ def commit_red(repo, test_text, ref=SPEC_REF, env=None):
     return commit(repo, f"test(calc): add two numbers [red]\n\n{trailers}")
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_5_start_prints_the_four_trailers(repo):
     result = gate(repo, "start", SPEC_REF, "1")
     assert result.returncode == 0, out(result)
@@ -134,7 +133,6 @@ def test_spec_gate__ac_5_start_prints_the_four_trailers(repo):
     assert f"Spec-Config-SHA256: {config_sha}" in lines
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_6_check_red_passes_on_exactly_the_failing_expected_tests(repo):
     red = commit_red(repo, AC_1_TEST + AC_2_TEST)
     result = gate(repo, "check-red", SPEC_REF, red)
@@ -155,7 +153,6 @@ def fake_gh(tmp_path, body):
     return env, body_file
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("case", ["missing token", "extra token", "junit error", "ac changed", "config changed"])
 def test_spec_gate__ac_7_check_red_is_terminal_and_names_the_problem(repo, tmp_path, case):
     ref, env = SPEC_REF, None
@@ -180,7 +177,6 @@ def test_spec_gate__ac_7_check_red_is_terminal_and_names_the_problem(repo, tmp_p
     assert named in out(result)
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_8_check_red_reports_an_expected_test_that_already_passes(repo):
     red = commit_red(repo, AC_1_TEST + AC_2_PASSES)
     result = gate(repo, "check-red", SPEC_REF, red)
@@ -188,7 +184,6 @@ def test_spec_gate__ac_8_check_red_reports_an_expected_test_that_already_passes(
     assert "demo__ac_2" in out(result)
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_9_check_green_passes_inside_scope_and_budget(repo):
     red = commit_red(repo, AC_1_TEST + AC_2_TEST)
     write(repo, "src/calc.py", FIXED)
@@ -198,7 +193,6 @@ def test_spec_gate__ac_9_check_green_passes_inside_scope_and_budget(repo):
     assert "PASS" in result.stdout
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("rel", ["tests/test_calc.py", "src/other.py"])
 def test_spec_gate__ac_10_check_green_is_terminal_on_test_edit_or_out_of_scope_file(repo, rel):
     red = commit_red(repo, AC_1_TEST + AC_2_TEST)
@@ -211,7 +205,6 @@ def test_spec_gate__ac_10_check_green_is_terminal_on_test_edit_or_out_of_scope_f
     assert rel in out(result)
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_11_third_retryable_on_a_pr_becomes_terminal(repo):
     red = commit_red(repo, AC_1_TEST + AC_2_TEST)
     write(repo, "src/calc.py", "def add(a, b):\n    return a - b\n")
