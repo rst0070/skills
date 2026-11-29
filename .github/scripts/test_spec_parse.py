@@ -153,7 +153,6 @@ def test_spec_gate__ac_4_both_parser_copies_are_byte_identical():
 # Merge-decision follow-ups on #16: specs the parser must reject, not misread.
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_2_ac_written_as_a_bullet_is_an_error(tmp_path):
     result = parse_text(tmp_path, VALID.replace("AC-1 (B-1) Given 2", "- AC-1 (B-1) Given 2"))
     output = result.stdout + result.stderr
@@ -161,7 +160,6 @@ def test_spec_gate__ac_2_ac_written_as_a_bullet_is_an_error(tmp_path):
     assert any(l.startswith("line 30:") and "AC-1" in l for l in output.splitlines()), output
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_2_unreadable_encoding_is_a_line_0_error(tmp_path):
     path = tmp_path / "latin1.md"
     path.write_bytes(VALID.replace("Demo: add", "D\xe9mo: add").encode("latin-1"))
@@ -172,7 +170,6 @@ def test_spec_gate__ac_2_unreadable_encoding_is_a_line_0_error(tmp_path):
     assert output.startswith("line 0:"), output
 
 
-@pytest.mark.xfail(strict=True)
 def test_spec_gate__ac_1_utf8_bom_still_parses(tmp_path):
     path = tmp_path / "bom.md"
     path.write_bytes(b"\xef\xbb\xbf" + VALID.encode("utf-8"))
