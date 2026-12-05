@@ -1,7 +1,6 @@
 ---
 name: pr-comment
-description: Only when the user explicitly asks. Run a two-axis review (Standards + Spec) on a GitHub pull request and post the findings as inline PR review comments with `gh`. Each comment says what the issue is, why it matters, and what to change, with show-me style visuals. Findings that need a human decision @-mention a person, the PR author by default.
-disable-model-invocation: true
+description: Run a two-axis review (Standards + Spec) on a GitHub pull request and post the findings as inline PR review comments with `gh`. Each comment says what the issue is, why it matters, and what to change, with show-me style visuals. Findings that need a human decision @-mention a person, the PR author by default. Use when the user asks to review a PR and leave comments on it, "comment on PR N", or "post a review".
 ---
 
 Review a GitHub PR with `two-axis-review` (in Claude Code: `wonbin:two-axis-review`), then post each finding as an inline comment on the PR. One review, one notification.

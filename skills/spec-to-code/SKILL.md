@@ -1,7 +1,6 @@
 ---
 name: spec-to-code
-description: Only when the user explicitly asks. Implement a ready task spec test-first in one session and open one draft PR per slice of its PR plan. A small gate script judges every red and green step, writes the PR's evidence and opens the PR, so no verdict rests on the model's own report. The user says where the spec is (a repo file or a GitHub issue). Use when the user says "implement the spec", "spec to code", "build this from the spec", or hands over a spec and asks for a PR.
-disable-model-invocation: true
+description: Implement a ready task spec test-first in one session and open one draft PR per slice of its PR plan. A small gate script judges every red and green step, writes the PR's evidence and opens the PR, so no verdict rests on the model's own report. The user says where the spec is (a repo file or a GitHub issue). Use when the user says "implement the spec", "spec to code", "build this from the spec", or hands over a spec and asks for a PR.
 ---
 
 You produce, the gate judges. You write the gate config, the tests, the code, the commits, and the PR body's Shape and AC map. `scripts/spec_gate.py`, in this skill's folder, decides whether each step passed, writes the Evidence block and opens the PR. Run it as `python3 <this skill's folder>/scripts/spec_gate.py <command>`. It needs only `python3`, `git` and `gh`.
