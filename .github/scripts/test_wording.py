@@ -12,8 +12,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
-MANUAL_ONLY = ["grill-me", "pr-comment", "spec-to-code"]
-EXPLICIT_SENTENCE = "Only when the user explicitly asks."
 REVIEW_STYLE = [
     "skills/two-axis-review/SKILL.md",
     "skills/pr-comment/SKILL.md",
@@ -63,15 +61,18 @@ def test_ac_5_cross_skill_references_use_bare_name_with_hint():
             )
 
 
-@pytest.mark.parametrize("name", MANUAL_ONLY)
-def test_ac_6_manual_only_skill_is_not_implicit(name):
-    meta = frontmatter(name)
-    assert meta.get("disable-model-invocation") is True
-    assert meta["description"].startswith(EXPLICIT_SENTENCE + " ")
-    openai = SKILLS / name / "agents" / "openai.yaml"
-    assert openai.is_file(), f"{openai.relative_to(ROOT)} is missing"
-    policy = yaml.safe_load(openai.read_text()).get("policy", {})
-    assert policy.get("allow_implicit_invocation") is False
+@pytest.mark.parametrize(
+    "path", sorted(SKILLS.glob("*/SKILL.md")), ids=lambda p: p.parent.name
+)
+def test_ac_6_every_skill_is_model_invocable(path):
+    text = path.read_text()
+    meta = yaml.safe_load(text[4 : text.find("\n---", 4)])
+    assert "disable-model-invocation" not in meta
+    assert not meta["description"].startswith("Only when the user explicitly asks.")
+    openai = path.parent / "agents" / "openai.yaml"
+    if openai.is_file():
+        policy = yaml.safe_load(openai.read_text()).get("policy", {})
+        assert policy.get("allow_implicit_invocation", True) is not False
 
 
 @pytest.mark.parametrize("rel", REVIEW_STYLE)
@@ -89,6 +90,6 @@ def test_ac_8_repo_discovery_reads_agents_md_before_claude_md(name):
     assert "(AGENTS.md, CLAUDE.md, CONTRIBUTING" in skill_text(name)
 
 
-def test_every_manifest_is_at_0_8_1():
+def test_every_manifest_is_at_0_9_0():
     for rel in [".claude-plugin/plugin.json", "plugin.json", "gemini-extension.json"]:
-        assert json.loads((ROOT / rel).read_text())["version"] == "0.8.1", rel
+        assert json.loads((ROOT / rel).read_text())["version"] == "0.9.0", rel

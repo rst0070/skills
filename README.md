@@ -24,14 +24,6 @@ Check the manifests with `claude plugin validate .` and `python3 .github/scripts
 
 Installed skills are namespaced by the plugin in Claude Code: `wonbin:tdd`, `/wonbin:grill-me`, and so on.
 
-### Known limitations
-
-- Copilot CLI ignores `disable-model-invocation: true`
-  ([github/copilot-cli#4438](https://github.com/github/copilot-cli/issues/4438)), so it
-  may run the manual-only skills (`grill-me`, `pr-comment`, `spec-to-code`)
-  without being asked. The flag is kept because the other
-  harnesses honour it.
-
 ## Layout
 
 ```
@@ -56,7 +48,7 @@ if the three versions differ.
 | `tdd`             | Red → green loop and what makes a test worth keeping            | [mattpocock/skills](https://github.com/mattpocock/skills/blob/main/skills/engineering/tdd/SKILL.md)             |
 | `two-axis-review` | Review a diff against the repo's standards and the spec         | [mattpocock/skills](https://github.com/mattpocock/skills/blob/main/skills/engineering/code-review/SKILL.md)     |
 | `grilling`        | Interview the user round by round to stress-test a plan         | [mattpocock/skills](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)       |
-| `grill-me`        | User-invocable entry point (`/wonbin:grill-me`) for `grilling`  | [mattpocock/skills](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md)       |
+| `grill-me`        | Short entry point (`/wonbin:grill-me`) that loads `grilling`     | [mattpocock/skills](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md)       |
 | `show-me`         | Explain the current topic with diagrams and small HTML views    | [humanlayer/skills](https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md)     |
 | `pr-comment`      | Post a two-axis review as inline PR comments (`/wonbin:pr-comment`) | Local                                                                                                           |
 | `spec-discuss`    | Draft the business-logic shape visually, align, then expand it into a task spec | Local                                                                                                           |

@@ -28,7 +28,7 @@ SKILLS = {
     "tdd",
     "two-axis-review",
 }
-VERSION = "0.8.1"
+VERSION = "0.9.0"
 
 
 
@@ -170,16 +170,10 @@ def test_ac_10_readme_has_one_labelled_line_per_harness():
         assert "*verified*" in lines[0] or "*documented, untested*" in lines[0], harness
 
 
-def test_ac_10_readme_notes_copilot_limitation():
-    section = install_section()
-    assert "Known limitations" in section
-    assert "github/copilot-cli#4438" in section
-
-
 MANIFESTS = [".claude-plugin/plugin.json", "plugin.json", "gemini-extension.json"]
 
 
-def test_spec_gate__ac_15_spec_to_code_light_is_gone_and_version_is_0_8_1():
+def test_spec_gate__ac_15_spec_to_code_light_is_gone_and_version_is_0_9_0():
     found = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
     assert "spec-to-code-light" not in found
     assert not (ROOT / "skills" / "spec-to-code-light").exists()
@@ -190,4 +184,4 @@ def test_spec_gate__ac_15_spec_to_code_light_is_gone_and_version_is_0_8_1():
     ]
     assert rows == []
     for rel in MANIFESTS:
-        assert read_json(rel)["version"] == "0.8.1", rel
+        assert read_json(rel)["version"] == "0.9.0", rel

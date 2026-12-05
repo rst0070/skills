@@ -4,7 +4,6 @@ Usage: python3 .github/scripts/validate.py [repo-root]
 
 Fails when the manifest versions differ, or when a SKILL.md breaks the
 agentskills.io name/description rules. Each error names the file.
-skills-ref is not used because it rejects `disable-model-invocation`.
 """
 
 import json
