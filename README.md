@@ -54,6 +54,7 @@ if the three versions differ.
 | `spec-discuss`    | Draft the business-logic shape visually, align, then expand it into a task spec | Local                                                                                                           |
 | `spec-to-code`    | Implement a ready spec test-first in one session, one draft PR per slice; a gate script (`scripts/spec_gate.py`) judges each red and green step and writes the PR's evidence (`/wonbin:spec-to-code`) | Local |
 | `good-code`       | Reference on what good code is, architecturally: dependency direction, seams, contracts, vocabulary, failure, ownership, enforcement. Information only | Local |
+| `brief-report`    | Reply in three bullets: issue, solution, next step              | Local |
 | `merge-decision`  | Spec-first brief for a reviewer who will not read the diff: spec vs code as a diagram and table, a MERGE/HOLD suggestion with evidence-tied confidence, at most three calls for the human | Local |
 
 All vendored skills are MIT licensed; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

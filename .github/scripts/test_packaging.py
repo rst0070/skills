@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 VALIDATE = ROOT / ".github" / "scripts" / "validate.py"
 
 SKILLS = {
+    "brief-report",
     "codebase-design",
     "good-code",
     "grill-me",
@@ -28,7 +29,7 @@ SKILLS = {
     "tdd",
     "two-axis-review",
 }
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 
 
 
@@ -184,4 +185,4 @@ def test_spec_gate__ac_15_spec_to_code_light_is_gone_and_version_is_0_9_0():
     ]
     assert rows == []
     for rel in MANIFESTS:
-        assert read_json(rel)["version"] == "0.9.0", rel
+        assert read_json(rel)["version"] == "0.10.0", rel

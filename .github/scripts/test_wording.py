@@ -92,4 +92,4 @@ def test_ac_8_repo_discovery_reads_agents_md_before_claude_md(name):
 
 def test_every_manifest_is_at_0_9_0():
     for rel in [".claude-plugin/plugin.json", "plugin.json", "gemini-extension.json"]:
-        assert json.loads((ROOT / rel).read_text())["version"] == "0.9.0", rel
+        assert json.loads((ROOT / rel).read_text())["version"] == "0.10.0", rel
